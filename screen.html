@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="utf-8">
+  <title>🏍️ Harley-Davidson Live Voting Grand Prix</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link rel="stylesheet" href="/style.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="/harley.js"></script>
+</head>
+<body>
+  <canvas id="confetti-canvas"></canvas>
+  <div id="winner-root"></div>
+  <div id="crop-root"></div>
+
+  <div class="wrap screen">
+    <div id="v"></div>
+    <div id="a"></div>
+    <div class="row" style="margin-top: 18px;">
+      <button class="s" id="gear">⚙️ Admin &amp; Tetapan Calon</button>
+      <button class="s" id="soundBtn">🔊 Bunyi Enjin: ON</button>
+      <button class="s" id="testRevBtn">🏍️ Test Broom-Broom!</button>
+    </div>
+  </div>
+
+<script>
+const $ = s => document.querySelector(s), V = $('#v'), A = $('#a');
+const el = (t, c, x) => {
+  const e = document.createElement(t);
+  if (c) e.className = c;
+  if (x != null) e.textContent = x;
+  return e;
+};
+const av = c => {
+  const d = el('div', 'av');
+  if (c.p) {
+    const i = new Image();
+    i.src = '/uploads/' + c.p;
+    d.append(i);
+  } else {
+    d.append(el('span', 'em', c.e || '😎'));
+  }
+  return d;
+};
+
+let key = '', L = {}, cur = null, draft = null, pass = sessionStorage.getItem('pw') || '';
+let wasOpen = null, confettiAnim = null;
+
+// Unlock audio on first user interaction anywhere on screen
+document.addEventListener('pointerdown', () => HarleyKit.initAudio(), { once: true });
+
+$('#soundBtn').onclick = () => {
+  HarleyKit.initAudio();
+  const muted = HarleyKit.setMuted(!HarleyKit.isMuted());
+  $('#soundBtn').textContent = muted ? '🔇 Bunyi Enjin: MUTE' : '🔊 Bunyi Enjin: ON';
+};
+
+$('#testRevBtn').onclick = () => {
+  HarleyKit.initAudio();
+  HarleyKit.playBroomBroom(1.1);
+  ['king', 'queen'].forEach(k => {
+    (L[k] || []).forEach(r => {
+      HarleyKit.emitSmoke(r.smokeBox, 6, true);
+      r.ru.classList.remove('boost');
+      void r.ru.offsetWidth;
+      r.ru.classList.add('boost');
+    });
+  });
+};
+
+async function qr() {
+  const i = await (await fetch('/api/info')).json(), h = location.hostname;
+  const host = (h === 'localhost' || h === '127.0.0.1') && i.ips[0] ? i.ips[0] + ':' + i.port : location.host;
+  const url = location.protocol + '//' + host + '/';
+  $('#qr').textContent = '';
+  try { new QRCode($('#qr'), { text: url, width: 124, height: 124 }); } catch (e) {}
+  $('#url').textContent = url;
+}
+
+function build(cfg) {
+  V.textContent = '';
+  L = {};
+  const top = el('div', 'top'), l = el('div');
+  const u = el('p', 'sub'); u.id = 'url';
+  const stats = el('div', 'stats-bar');
+  const c = el('span', 'badge-live', 'Jumlah Undi: 0'); c.id = 'cnt';
+  const st = el('span', 'badge-live', cfg.open ? '🟢 PERLUMBAAN SEDANG BERLANGSUNG' : '🏁 PERLUMBAAN TAMAT'); st.id = 'race-status';
+  stats.append(c, st);
+
+  l.append(
+    el('h1', '', '🏍️ ' + cfg.title),
+    el('p', 'sub', '📱 Scan QR untuk undi! Setiap undian memecutkan Harley-Davidson calon anda!'),
+    u,
+    stats
+  );
+  const q = el('div'); q.id = 'qr';
+  top.append(l, q);
+  V.append(top);
+
+  [['king', '🤴 GRAND PRIX KING'], ['queen', '👸 GRAND PRIX QUEEN']].forEach(([k, lab]) => {
+    const circuit = el('div', 'race-circuit');
+    const hdr = el('div', 'circuit-header');
+    hdr.append(el('h2', '', lab));
+    const b = el('div', 'ban'); b.id = 'ban-' + k;
+    hdr.append(b);
+    circuit.append(hdr);
+
+    // Top racing circuit red-white kerb
+    circuit.append(el('div', 'kerb-strip'));
+
+    // Asphalt race track
+    const road = el('div', 'asphalt-road');
+    const fin = el('div', 'finish-line-gate');
+    fin.append(el('span', 'finish-flag-tag', 'FINISH'));
+    road.append(fin);
+
+    L[k] = [];
+    cfg[k].forEach((cand, idx) => {
+      const ln = el('div', 'lane');
+      const inf = el('div', 'grid-box');
+      const ct = el('div', 'ct', '0 undi');
+      inf.append(el('div', 'nm', '#' + (idx + 1) + ' ' + cand.n), ct);
+
+      const tr = el('div', 'track-area');
+      const ru = el('div', 'runner');
+      const cr = el('div', 'crown', '👑');
+      const rig = HarleyKit.createRiderRig(cand, 'normal');
+
+      ru.append(cr, rig.el);
+      tr.append(ru);
+      ln.append(inf, tr);
+      road.append(ln);
+
+      L[k].push({
+        ru,
+        ct,
+        cr,
+        cand,
+        smokeBox: rig.smokeBox,
+        name: cand.n,
+        last: null
+      });
+    });
+
+    circuit.append(road);
+    // Bottom racing circuit red-white kerb
+    circuit.append(el('div', 'kerb-strip'));
+    V.append(circuit);
+  });
+
+  qr();
+}
+
+// Continuous subtle idle exhaust puffs so bikes look alive & "in motion" on the track
+setInterval(() => {
+  if (!cur || !cur.cfg.open) return;
+  ['king', 'queen'].forEach(k => {
+    (L[k] || []).forEach(r => {
+      if (Math.random() < 0.65) {
+        HarleyKit.emitSmoke(r.smokeBox, 1, false);
+      }
+    });
+  });
+}, 420);
+
+function spawnVoteCallout(runnerEl, diff) {
+  const tag = el('div', 'vote-pop', '+' + diff + ' BROOM! 🔥');
+  runnerEl.appendChild(tag);
+  setTimeout(() => tag.remove(), 1000);
+}
+
+function update(d) {
+  $('#cnt').textContent = '🔥 Jumlah Undi: ' + d.total;
+  const stEl = $('#race-status');
+  if (stEl) {
+    stEl.textContent = d.cfg.open ? '🟢 PERLUMBAAN SEDANG BERLANGSUNG' : '🏁 PERLUMBAAN TAMAT';
+  }
+
+  let anyNewVote = false;
+
+  ['king', 'queen'].forEach(k => {
+    const t = d.counts[k];
+    const mx = Math.max(0, ...t);
+    const sc = Math.max(mx, 10);
+    const ord = t.map((v, i) => i).sort((a, b) => t[b] - t[a]);
+
+    L[k].forEach((r, i) => {
+      // Move bike forward smoothly along circuit toward finish gate
+      const pct = Math.min(1, t[i] / sc);
+      r.ru.style.left = 'calc(' + pct + ' * (100% - 178px))';
+
+      const medal = mx > 0 ? (['🥇', '🥈', '🥉'][ord.indexOf(i)] || '🏍️') + ' ' : '';
+      r.ct.textContent = medal + t[i] + ' undi';
+      r.cr.style.display = (mx > 0 && t[i] === mx) ? 'block' : 'none';
+
+      // When a new vote arrives for this candidate!
+      if (r.last != null && t[i] > r.last) {
+        anyNewVote = true;
+        const diff = t[i] - r.last;
+        r.ru.classList.remove('boost');
+        void r.ru.offsetWidth;
+        r.ru.classList.add('boost');
+        HarleyKit.emitSmoke(r.smokeBox, 7, true);
+        spawnVoteCallout(r.ru, diff);
+      }
+      r.last = t[i];
+    });
+
+    $('#ban-' + k).textContent = (!d.cfg.open && mx > 0)
+      ? '🏆 JUARA: ' + L[k][ord[0]].name + ' 🎉'
+      : (mx > 0 ? '⚡ Mendahului: ' + L[k][ord[0]].name : 'Menunggu undian pertama...');
+  });
+
+  if (anyNewVote) {
+    HarleyKit.playBroomBroom(1.15);
+  }
+
+  // Detect transition from Open -> Closed to trigger Winner Celebration + Confetti!
+  if (wasOpen === true && d.cfg.open === false) {
+    showWinnerCelebration(d);
+  } else if (d.cfg.open === true) {
+    closeWinnerCelebration();
+  }
+  wasOpen = d.cfg.open;
+}
+
+/* ================= WINNER CELEBRATION + CONFETTI ================= */
+function startConfetti() {
+  const canvas = $('#confetti-canvas');
+  const ctx = canvas.getContext('2d');
+  let W = canvas.width = window.innerWidth;
+  let H = canvas.height = window.innerHeight;
+
+  const colors = ['#ffcf4a', '#ff6b00', '#ef4444', '#22c55e', '#38bdf8', '#f472b6', '#ffffff'];
+  const pieces = Array.from({ length: 190 }, () => ({
+    x: Math.random() * W,
+    y: Math.random() * H - H,
+    w: 7 + Math.random() * 8,
+    h: 5 + Math.random() * 6,
+    color: colors[Math.floor(Math.random() * colors.length)],
+    vy: 2.2 + Math.random() * 4.2,
+    vx: (Math.random() - 0.5) * 2.5,
+    rot: Math.random() * 360,
+    vrot: (Math.random() - 0.5) * 9
+  }));
+
+  function frame() {
+    ctx.clearRect(0, 0, W, H);
+    for (const p of pieces) {
+      p.x += p.vx;
+      p.y += p.vy;
+      p.rot += p.vrot;
+      if (p.y > H + 20) {
+        p.y = -15;
+        p.x = Math.random() * W;
+      }
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate((p.rot * Math.PI) / 180);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+      ctx.restore();
+    }
+    confettiAnim = requestAnimationFrame(frame);
+  }
+  cancelAnimationFrame(confettiAnim);
+  frame();
+}
+
+function stopConfetti() {
+  cancelAnimationFrame(confettiAnim);
+  const canvas = $('#confetti-canvas');
+  if (canvas) {
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+  }
+}
+
+function showWinnerCelebration(d) {
+  const root = $('#winner-root');
+  root.textContent = '';
+
+  const winners = [];
+  [['king', '🤴 KING OF THE ROAD'], ['queen', '👸 QUEEN OF THE ROAD']].forEach(([k, title]) => {
+    const t = d.counts[k];
+    const mx = Math.max(0, ...t);
+    if (mx > 0 && d.cfg[k].length > 0) {
+      const winIdx = t.indexOf(mx);
+      winners.push({ title, cand: d.cfg[k][winIdx], votes: mx });
+    }
+  });
+
+  if (!winners.length) return;
+
+  HarleyKit.playVictoryFanfare();
+  startConfetti();
+
+  const overlay = el('div', 'winner-overlay');
+  const modal = el('div', 'winner-modal');
+  modal.append(
+    el('div', 'winner-title', '🏆 KEPUTUSAN RASMI PEMENANG 🏆'),
+    el('p', 'sub', 'Tahniah kepada juara Harley-Davidson Grand Prix!')
+  );
+
+  const grid = el('div', 'podium-grid');
+  winners.forEach(w => {
+    const card = el('div', 'podium-card');
+    card.append(el('div', 'podium-badge', w.title));
+
+    const stage = el('div', 'winner-bike-stage');
+    const rig = HarleyKit.createRiderRig(w.cand, 'winner');
+    stage.append(rig.el);
+    // Emit celebratory exhaust smoke on podium
+    setInterval(() => {
+      if (document.body.contains(rig.smokeBox)) {
+        HarleyKit.emitSmoke(rig.smokeBox, 3, true);
+      }
+    }, 350);
+
+    card.append(
+      stage,
+      el('div', 'winner-name', '👑 ' + w.cand.n),
+      el('div', 'winner-votes', 'Jumlah Undian: ' + w.votes + ' undi')
+    );
+    grid.append(card);
+  });
+
+  modal.append(grid);
+
+  const closeBtn = el('button', 'main', '🏁 Tutup Paparan Pemenang & Lihat Litar');
+  closeBtn.style.maxWidth = '360px';
+  closeBtn.onclick = closeWinnerCelebration;
+  modal.append(closeBtn);
+
+  overlay.append(modal);
+  root.append(overlay);
+}
+
+function closeWinnerCelebration() {
+  stopConfetti();
+  $('#winner-root').textContent = '';
+}
+
+const es = new EventSource('/api/events');
+es.onmessage = e => {
+  cur = JSON.parse(e.data);
+  const k = JSON.stringify(cur.cfg);
+  if (k !== key) {
+    key = k;
+    build(cur.cfg);
+  }
+  update(cur);
+};
+
+/* ================= ADMIN PANEL & INTERACTIVE PHOTO CROPPER ================= */
+const api = async (a, b) => {
+  const r = await fetch('/api/admin/' + a, {
+    method: 'POST',
+    headers: { 'x-pass': pass, 'Content-Type': 'application/json' },
+    body: JSON.stringify(b || {})
+  });
+  if (r.status === 401) {
+    sessionStorage.removeItem('pw');
+    pass = '';
+    alert('Password admin salah');
+    return null;
+  }
+  return r.json();
+};
+
+// Interactive Photo Editor: Drag to Pan/Center, Zoom Slider, Rotate Button, Circular Rider Preview
+function openPhotoEditor(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const root = $('#crop-root');
+      root.textContent = '';
+
+      const overlay = el('div', 'crop-overlay');
+      const box = el('div', 'crop-box');
+      box.append(
+        el('h3', '', '✂️ Laras Gambar Calon (Center & Zoom)'),
+        el('p', 'hint', 'Seret (drag) gambar untuk letak muka betul-betul di tengah bulatan penunggang.')
+      );
+
+      const canvasWrap = el('div', 'crop-canvas-wrap');
+      const canvas = document.createElement('canvas');
+      canvas.width = 280;
+      canvas.height = 280;
+      canvasWrap.append(canvas);
+      box.append(canvasWrap);
+
+      const ctx = canvas.getContext('2d');
+      const minSide = Math.min(img.width, img.height);
+      let baseScale = 280 / minSide;
+      let zoom = 1.0;
+      let rotation = 0; // degrees
+      let offsetX = 0;
+      let offsetY = 0;
+
+      function renderPreview() {
+        ctx.clearRect(0, 0, 280, 280);
+        ctx.fillStyle = '#0b0d13';
+        ctx.fillRect(0, 0, 280, 280);
+
+        ctx.save();
+        ctx.translate(140 + offsetX, 140 + offsetY);
+        ctx.rotate((rotation * Math.PI) / 180);
+        const s = baseScale * zoom;
+        ctx.scale(s, s);
+        ctx.drawImage(img, -img.width / 2, -img.height / 2);
+        ctx.restore();
+
+        // Darken outside the circular rider head cutout so admin sees exact framing
+        ctx.save();
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.58)';
+        ctx.beginPath();
+        ctx.rect(0, 0, 280, 280);
+        ctx.arc(140, 140, 122, 0, Math.PI * 2, true);
+        ctx.fill();
+
+        // Bright golden guide circle
+        ctx.strokeStyle = '#ffcf4a';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(140, 140, 122, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Crosshair center guide
+        ctx.strokeStyle = 'rgba(255, 207, 74, 0.35)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(140, 115); ctx.lineTo(140, 165);
+        ctx.moveTo(115, 140); ctx.lineTo(165, 140);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Drag to Pan logic
+      let dragging = false, lastX = 0, lastY = 0;
+      canvasWrap.onpointerdown = e => {
+        dragging = true;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        canvasWrap.setPointerCapture(e.pointerId);
+      };
+      canvasWrap.onpointermove = e => {
+        if (!dragging) return;
+        offsetX += e.clientX - lastX;
+        offsetY += e.clientY - lastY;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        renderPreview();
+      };
+      canvasWrap.onpointerup = () => { dragging = false; };
+
+      // Sliders & Controls
+      const controls = el('div', 'crop-controls');
+
+      const zoomRow = el('div', 'crop-ctrl-row');
+      const zoomSlider = document.createElement('input');
+      zoomSlider.type = 'range';
+      zoomSlider.min = '0.5';
+      zoomSlider.max = '3.0';
+      zoomSlider.step = '0.02';
+      zoomSlider.value = '1.0';
+      zoomSlider.oninput = () => {
+        zoom = parseFloat(zoomSlider.value);
+        renderPreview();
+      };
+      zoomRow.append(el('span', '', '🔍 Zoom:'), zoomSlider);
+
+      const nudgeRow = el('div', 'crop-btns');
+      const btnLeft = el('button', '', '⬅️');
+      const btnRight = el('button', '', '➡️');
+      const btnUp = el('button', '', '⬆️');
+      const btnDown = el('button', '', '⬇️');
+      const btnRot = el('button', '', '🔄 Pusing 90°');
+      const btnReset = el('button', '', '🎯 Auto Center');
+
+      btnLeft.onclick = () => { offsetX -= 8; renderPreview(); };
+      btnRight.onclick = () => { offsetX += 8; renderPreview(); };
+      btnUp.onclick = () => { offsetY -= 8; renderPreview(); };
+      btnDown.onclick = () => { offsetY += 8; renderPreview(); };
+      btnRot.onclick = () => { rotation = (rotation + 90) % 360; renderPreview(); };
+      btnReset.onclick = () => {
+        offsetX = 0;
+        offsetY = 0;
+        zoom = 1.0;
+        rotation = 0;
+        zoomSlider.value = '1.0';
+        renderPreview();
+      };
+
+      nudgeRow.append(btnLeft, btnUp, btnDown, btnRight, btnRot, btnReset);
+      controls.append(zoomRow, nudgeRow);
+      box.append(controls);
+
+      const actionRow = el('div', 'crop-btns');
+      const cancelBtn = el('button', '', 'Batal');
+      const saveBtn = el('button', 'main', '✅ Guna Gambar Ini');
+      saveBtn.style.marginTop = '0';
+      saveBtn.style.width = 'auto';
+      saveBtn.style.padding = '10px 22px';
+
+      cancelBtn.onclick = () => {
+        URL.revokeObjectURL(url);
+        root.textContent = '';
+        resolve(null);
+      };
+
+      saveBtn.onclick = () => {
+        // Export crisp 360x360 cropped output matching the inner circle
+        const out = document.createElement('canvas');
+        out.width = 360;
+        out.height = 360;
+        const octx = out.getContext('2d');
+        octx.fillStyle = '#181a20';
+        octx.fillRect(0, 0, 360, 360);
+
+        const factor = 360 / 244; // maps the 244px diameter guide circle to full 360px
+        octx.save();
+        octx.translate(180 + offsetX * factor, 180 + offsetY * factor);
+        octx.rotate((rotation * Math.PI) / 180);
+        const s = baseScale * zoom * factor;
+        octx.scale(s, s);
+        octx.drawImage(img, -img.width / 2, -img.height / 2);
+        octx.restore();
+
+        URL.revokeObjectURL(url);
+        root.textContent = '';
+        resolve(out.toDataURL('image/jpeg', 0.9));
+      };
+
+      actionRow.append(cancelBtn, saveBtn);
+      box.append(actionRow);
+      overlay.append(box);
+      root.append(overlay);
+      renderPreview();
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error('Gagal membaca gambar'));
+    };
+    img.src = url;
+  });
+}
+
+function pick(k, i) {
+  const f = document.createElement('input');
+  f.type = 'file';
+  f.accept = 'image/*';
+  f.onchange = async () => {
+    if (!f.files[0]) return;
+    try {
+      const croppedDataUrl = await openPhotoEditor(f.files[0]);
+      if (!croppedDataUrl) return;
+      const r = await api('photo', { data: croppedDataUrl });
+      if (r && r.p) {
+        draft[k][i].p = r.p;
+        adminRender();
+      }
+    } catch (e) {
+      alert('Gagal muat naik gambar');
+    }
+  };
+  f.click();
+}
+
+$('#gear').onclick = () => {
+  if (!pass) {
+    pass = prompt('Masukkan Password Admin:') || '';
+    sessionStorage.setItem('pw', pass);
+  }
+  draft = JSON.parse(JSON.stringify(cur.cfg));
+  adminRender();
+};
+
+function adminRender() {
+  A.textContent = '';
+  const p = el('div', 'panel');
+  p.append(el('b', '', '⚙️ Tetapan Perlumbaan & Calon Harley'));
+
+  const ti = el('input');
+  ti.value = draft.title;
+  ti.oninput = () => (draft.title = ti.value);
+  p.append(el('p', 'hint', 'Tajuk Acara'), ti);
+
+  [['king', '🤴 Calon King'], ['queen', '👸 Calon Queen']].forEach(([k, lab]) => {
+    p.append(el('h3', '', lab));
+    draft[k].forEach((c, i) => {
+      const r = el('div', 'crow'), n = el('input'), e = el('input', 'emo');
+      n.value = c.n;
+      n.placeholder = 'Nama calon';
+      n.oninput = () => (c.n = n.value);
+
+      e.value = c.e || '';
+      e.maxLength = 4;
+      e.title = 'Emoji (jika tiada gambar)';
+      e.oninput = () => (c.e = e.value);
+
+      const ph = el('button', '', '📷 Muat Naik & Edit');
+      ph.title = 'Upload gambar & laras posisi muka';
+      ph.onclick = () => pick(k, i);
+
+      const x = el('button', '', '✕');
+      x.onclick = () => {
+        draft[k].splice(i, 1);
+        adminRender();
+      };
+
+      r.append(av(c), n, e, ph, x);
+      p.append(r);
+    });
+
+    const ad = el('button', '', '+ Tambah Calon'), w = el('div', 'row');
+    ad.onclick = () => {
+      draft[k].push({ n: '', e: '😎' });
+      adminRender();
+    };
+    w.append(ad);
+    p.append(w);
+  });
+
+  p.append(el('p', 'hint', 'Tip: Klik "📷 Muat Naik & Edit" untuk laras zoom & posisi muka calon di atas motor Harley. Klik "⏹️ Tutup Undian" di akhir acara untuk umumkan pemenang beserta confetti!'));
+
+  const row = el('div', 'row'), sv = (x, c) => {
+    const b = el('button', '', x);
+    b.onclick = c;
+    row.append(b);
+  };
+
+  sv('💾 Simpan Tetapan', async () => {
+    if (await api('cfg', draft)) alert('Tetapan disimpan ✅');
+  });
+
+  sv(cur.cfg.open ? '🏁 Tutup Undian & Umum Pemenang 🏆' : '▶️ Buka Semula Undian', async () => {
+    await api('open', { open: !cur.cfg.open });
+    adminRender();
+  });
+
+  sv('🗑️ Reset Semua Undi', async () => {
+    if (confirm('Padam SEMUA undian dan mula perlumbaan baru?')) {
+      await api('reset');
+    }
+  });
+
+  p.append(row);
+  A.append(p);
+}
+</script>
+</body>
+</html>

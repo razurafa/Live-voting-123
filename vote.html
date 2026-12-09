@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="utf-8">
+  <title>🏍️ Undi King &amp; Queen Harley Grand Prix</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link rel="stylesheet" href="/style.css">
+  <script src="/harley.js"></script>
+</head>
+<body>
+  <div class="wrap" id="v"></div>
+<script>
+const V = document.getElementById('v');
+let st, picks = { king: null, queen: null }, busy = false;
+
+const el = (t, c, x) => {
+  const e = document.createElement(t);
+  if (c) e.className = c;
+  if (x != null) e.textContent = x;
+  return e;
+};
+
+const av = c => {
+  const d = el('div', 'av');
+  if (c.p) {
+    const i = new Image();
+    i.src = '/uploads/' + c.p;
+    d.append(i);
+  } else {
+    d.append(el('span', 'em', c.e || '😎'));
+  }
+  return d;
+};
+
+const msg = (e, t) => {
+  const d = el('div', 'msg');
+  d.append(el('div', 'big', e), el('p', '', t));
+  V.append(d);
+};
+
+let mine = false;
+try { mine = !!localStorage.getItem('voted'); } catch (e) {}
+
+async function load() {
+  st = await (await fetch('/api/state')).json();
+  draw();
+}
+
+function draw() {
+  V.textContent = '';
+  V.append(
+    el('h1', '', '🏍️ ' + st.cfg.title),
+    el('p', 'sub', 'Pilih King & Queen anda untuk memecutkan Harley mereka! 🔥')
+  );
+
+  if (st.voted || mine) {
+    return msg('🏍️💨', 'Broom! Broom! Undian anda sudah direkod. Tengok skrin utama untuk lihat motor mereka memecut!');
+  }
+  if (!st.cfg.open) {
+    return msg('🏁', 'Perlumbaan & undian sudah ditutup.');
+  }
+
+  [['king', '🤴 KING'], ['queen', '👸 QUEEN']].forEach(([k, lab]) => {
+    V.append(el('h2', '', lab));
+    const g = el('div', 'grid');
+    st.cfg[k].forEach((c, i) => {
+      const b = el('button', 'cand' + (picks[k] === i ? ' sel' : ''));
+      b.append(av(c), el('span', 'n', c.n));
+      b.onclick = () => {
+        HarleyKit.initAudio();
+        picks[k] = i;
+        draw();
+      };
+      g.append(b);
+    });
+    V.append(g);
+  });
+
+  const s = el('button', 'main', '🔥 Hantar Undian & Pecutkan Motor!');
+  s.disabled = picks.king == null || picks.queen == null || busy;
+  s.onclick = submit;
+  V.append(s);
+}
+
+async function submit() {
+  HarleyKit.initAudio();
+  HarleyKit.playBroomBroom(1.0);
+  busy = true;
+  draw();
+  try {
+    const r = await fetch('/api/vote', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(picks)
+    });
+    if (r.ok || r.status === 409) {
+      mine = true;
+      try { localStorage.setItem('voted', '1'); } catch (e) {}
+    } else if (r.status === 403) {
+      alert('Undian sudah ditutup');
+    }
+  } catch (e) {
+    alert('Tak berjaya hantar. Cuba lagi.');
+  }
+  busy = false;
+  load();
+}
+
+load();
+</script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: live-voting-harley
+    runtime: node
+    plan: free
+    startCommand: node server.js
+    envVars:
+      - key: ADMIN_PASS
+        sync: false

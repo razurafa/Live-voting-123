@@ -1,0 +1,10 @@
+{
+  "name": "live-voting-harley",
+  "version": "2.0.0",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
