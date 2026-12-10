@@ -1,113 +1,25 @@
-<!DOCTYPE html>
-<html lang="ms">
-<head>
-  <meta charset="utf-8">
-  <title>🏍️ Undi King &amp; Queen Harley Grand Prix</title>
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <link rel="stylesheet" href="/style.css">
-  <script src="/harley.js"></script>
-</head>
-<body>
-  <div class="wrap" id="v"></div>
+<!DOCTYPE html><html lang="ms"><head><meta charset="utf-8"><title>Undi King &amp; Queen</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/style.css"></head>
+<body><div class="wrap" id="v"></div>
 <script>
-const V = document.getElementById('v');
-let st, picks = { king: null, queen: null }, busy = false;
-
-const el = (t, c, x) => {
-  const e = document.createElement(t);
-  if (c) e.className = c;
-  if (x != null) e.textContent = x;
-  return e;
-};
-
-const av = c => {
-  const d = el('div', 'av');
-  if (c.p) {
-    const i = new Image();
-    i.src = '/uploads/' + c.p;
-    d.append(i);
-  } else {
-    d.append(el('span', 'em', c.e || '😎'));
-  }
-  return d;
-};
-
-const msg = (e, t) => {
-  const d = el('div', 'msg');
-  d.append(el('div', 'big', e), el('p', '', t));
-  V.append(d);
-};
-
-let mine = false;
-
-
-async function load() {
-  st = await (await fetch('/api/state')).json();
-  try { mine = localStorage.getItem('voted') === String(st.round); } catch (e) { mine = false; }
-  draw();
-}
-
-function draw() {
-  V.textContent = '';
-  V.append(
-    el('h1', '', '🏍️ ' + st.cfg.title),
-    el('p', 'sub', 'Pilih King & Queen anda untuk memecutkan Harley mereka! 🔥')
-  );
-
-  if (st.voted || mine) {
-    return msg('🏍️💨', 'Broom! Broom! Undian anda sudah direkod. Tengok skrin utama untuk lihat motor mereka memecut!');
-  }
-  if (!st.cfg.open) {
-    return msg('🏁', 'Perlumbaan & undian sudah ditutup.');
-  }
-
-  [['king', st.cfg.kingTitle || '🤴 KING'], ['queen', st.cfg.queenTitle || '👸 QUEEN']].forEach(([k, lab]) => {
-    V.append(el('h2', '', lab));
-    const g = el('div', 'grid');
-    st.cfg[k].forEach((c, i) => {
-      const b = el('button', 'cand' + (picks[k] === i ? ' sel' : ''));
-      b.append(av(c), el('span', 'n', c.n));
-      b.onclick = () => {
-        HarleyKit.initAudio();
-        picks[k] = i;
-        draw();
-      };
-      g.append(b);
-    });
-    V.append(g);
-  });
-
-  const s = el('button', 'main', '🔥 Hantar Undian & Pecutkan Motor!');
-  s.disabled = picks.king == null || picks.queen == null || busy;
-  s.onclick = submit;
-  V.append(s);
-}
-
-async function submit() {
-  HarleyKit.initAudio();
-  HarleyKit.playBroomBroom(1.0);
-  busy = true;
-  draw();
-  try {
-    const r = await fetch('/api/vote', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(picks)
-    });
-    if (r.ok || r.status === 409) {
-      mine = true;
-      try { localStorage.setItem('voted', String(st.round)); } catch (e) {}
-    } else if (r.status === 403) {
-      alert('Undian sudah ditutup');
-    }
-  } catch (e) {
-    alert('Tak berjaya hantar. Cuba lagi.');
-  }
-  busy = false;
-  load();
-}
-
+const V=document.getElementById('v');let st,picks={king:null,queen:null},busy=false;
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const av=c=>{const d=el('div','av');if(c.p){const i=new Image();i.src='/uploads/'+c.p;d.append(i)}else d.append(el('span','em',c.e||'🙂'));return d};
+const msg=(e,t)=>{const d=el('div','msg');d.append(el('div','big',e),el('p','',t));V.append(d)};
+let mine=false;try{mine=!!localStorage.getItem('voted')}catch(e){}
+async function load(){st=await(await fetch('/api/state')).json();draw()}
+function draw(){V.textContent='';V.append(el('h1','',st.cfg.title),el('p','sub','Undi King & Queen pilihan anda 👑'));
+ if(st.voted||mine)return msg('✅','Terima kasih! Undian anda sudah direkod. Tengok skrin untuk lihat perlumbaan!');
+ if(!st.cfg.open)return msg('⏹️','Undian sudah ditutup.');
+ [['king','🤴 KING'],['queen','👸 QUEEN']].forEach(([k,lab])=>{V.append(el('h2','',lab));const g=el('div','grid');
+  st.cfg[k].forEach((c,i)=>{const b=el('button','cand'+(picks[k]===i?' sel':''));b.append(av(c),el('span','n',c.n));
+   b.onclick=()=>{picks[k]=i;draw()};g.append(b)});V.append(g)});
+ const s=el('button','main','Hantar Undian');s.disabled=picks.king==null||picks.queen==null||busy;s.onclick=submit;V.append(s)}
+function rev(){try{const a=new(window.AudioContext||window.webkitAudioContext)(),t=a.currentTime,o=a.createOscillator(),g=a.createGain(),f=a.createBiquadFilter();o.type='sawtooth';f.type='lowpass';f.frequency.value=800;o.frequency.setValueAtTime(70,t);o.frequency.exponentialRampToValueAtTime(240,t+.4);o.frequency.exponentialRampToValueAtTime(100,t+.8);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.3,t+.1);g.gain.exponentialRampToValueAtTime(.0001,t+.9);o.connect(f);f.connect(g);g.connect(a.destination);o.start(t);o.stop(t+1)}catch(e){}}
+async function submit(){busy=true;draw();
+ try{const r=await fetch('/api/vote',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(picks)});
+  if(r.ok){rev();navigator.vibrate&&navigator.vibrate(200)}if(r.ok||r.status===409){mine=true;try{localStorage.setItem('voted','1')}catch(e){}}else if(r.status===403)alert('Undian sudah ditutup')}
+ catch(e){alert('Tak berjaya hantar. Cuba lagi.')}
+ busy=false;load()}
 load();
-</script>
-</body>
-</html>
+</script></body></html>
