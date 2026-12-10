@@ -133,6 +133,8 @@ http.createServer(async (req, res) => {
       S.cfg = {
         ...S.cfg,
         title: String(b.title || '').slice(0, 80),
+        kingTitle: String(b.kingTitle || '').slice(0, 40),
+        queenTitle: String(b.queenTitle || '').slice(0, 40),
         king: cl(b.king),
         queen: cl(b.queen)
       };

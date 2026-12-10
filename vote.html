@@ -61,7 +61,7 @@ function draw() {
     return msg('🏁', 'Perlumbaan & undian sudah ditutup.');
   }
 
-  [['king', '🤴 KING'], ['queen', '👸 QUEEN']].forEach(([k, lab]) => {
+  [['king', st.cfg.kingTitle || '🤴 KING'], ['queen', st.cfg.queenTitle || '👸 QUEEN']].forEach(([k, lab]) => {
     V.append(el('h2', '', lab));
     const g = el('div', 'grid');
     st.cfg[k].forEach((c, i) => {
