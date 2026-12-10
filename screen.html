@@ -1,654 +1,111 @@
-<!DOCTYPE html>
-<html lang="ms">
-<head>
-  <meta charset="utf-8">
-  <title>🏍️ Harley-Davidson Live Voting Grand Prix</title>
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <link rel="stylesheet" href="/style.css">
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-  <script src="/harley.js"></script>
-</head>
-<body>
-  <canvas id="confetti-canvas"></canvas>
-  <div id="winner-root"></div>
-  <div id="crop-root"></div>
-
-  <div class="wrap screen">
-    <div id="v"></div>
-    <div id="a"></div>
-    <div class="row" style="margin-top: 18px;">
-      <button class="s" id="gear">⚙️ Admin &amp; Tetapan Calon</button>
-      <button class="s" id="soundBtn">🔊 Bunyi Enjin: ON</button>
-      <button class="s" id="testRevBtn">🏍️ Test Broom-Broom!</button>
-    </div>
-  </div>
-
+<!DOCTYPE html><html lang="ms"><head><meta charset="utf-8"><title>Live Voting Screen</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/style.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script></head>
+<body><div class="wrap screen"><div id="v"></div><div id="a"></div><p><button class="s" id="gear">⚙️ Admin</button></p></div>
+<div id="toasts"></div><canvas id="cf"></canvas><div id="win" class="win"></div><div id="md" class="modal"></div>
 <script>
-const $ = s => document.querySelector(s), V = $('#v'), A = $('#a');
-const el = (t, c, x) => {
-  const e = document.createElement(t);
-  if (c) e.className = c;
-  if (x != null) e.textContent = x;
-  return e;
-};
-const av = c => {
-  const d = el('div', 'av');
-  if (c.p) {
-    const i = new Image();
-    i.src = '/uploads/' + c.p;
-    d.append(i);
-  } else {
-    d.append(el('span', 'em', c.e || '😎'));
-  }
-  return d;
-};
-
-let key = '', L = {}, cur = null, draft = null, pass = sessionStorage.getItem('pw') || '';
-let wasOpen = null, confettiAnim = null;
-
-// Unlock audio on first user interaction anywhere on screen
-document.addEventListener('pointerdown', () => HarleyKit.initAudio(), { once: true });
-
-$('#soundBtn').onclick = () => {
-  HarleyKit.initAudio();
-  const muted = HarleyKit.setMuted(!HarleyKit.isMuted());
-  $('#soundBtn').textContent = muted ? '🔇 Bunyi Enjin: MUTE' : '🔊 Bunyi Enjin: ON';
-};
-
-$('#testRevBtn').onclick = () => {
-  HarleyKit.initAudio();
-  HarleyKit.playBroomBroom(1.1);
-  ['king', 'queen'].forEach(k => {
-    (L[k] || []).forEach(r => {
-      HarleyKit.emitSmoke(r.smokeBox, 6, true);
-      r.ru.classList.remove('boost');
-      void r.ru.offsetWidth;
-      r.ru.classList.add('boost');
-    });
-  });
-};
-
-async function qr() {
-  const i = await (await fetch('/api/info')).json(), h = location.hostname;
-  const host = (h === 'localhost' || h === '127.0.0.1') && i.ips[0] ? i.ips[0] + ':' + i.port : location.host;
-  const url = location.protocol + '//' + host + '/';
-  $('#qr').textContent = '';
-  try { new QRCode($('#qr'), { text: url, width: 124, height: 124 }); } catch (e) {}
-  $('#url').textContent = url;
-}
-
-function build(cfg) {
-  V.textContent = '';
-  L = {};
-  const top = el('div', 'top'), l = el('div');
-  const u = el('p', 'sub'); u.id = 'url';
-  const stats = el('div', 'stats-bar');
-  const c = el('span', 'badge-live', 'Jumlah Undi: 0'); c.id = 'cnt';
-  const st = el('span', 'badge-live', cfg.open ? '🟢 PERLUMBAAN SEDANG BERLANGSUNG' : '🏁 PERLUMBAAN TAMAT'); st.id = 'race-status';
-  stats.append(c, st);
-
-  l.append(
-    el('h1', '', '🏍️ ' + cfg.title),
-    el('p', 'sub', '📱 Scan QR untuk undi! Setiap undian memecutkan Harley-Davidson calon anda!'),
-    u,
-    stats
-  );
-  const q = el('div'); q.id = 'qr';
-  top.append(l, q);
-  V.append(top);
-
-  [['king', '🤴 GRAND PRIX KING'], ['queen', '👸 GRAND PRIX QUEEN']].forEach(([k, lab]) => {
-    const circuit = el('div', 'race-circuit');
-    const hdr = el('div', 'circuit-header');
-    hdr.append(el('h2', '', lab));
-    const b = el('div', 'ban'); b.id = 'ban-' + k;
-    hdr.append(b);
-    circuit.append(hdr);
-
-    // Top racing circuit red-white kerb
-    circuit.append(el('div', 'kerb-strip'));
-
-    // Asphalt race track
-    const road = el('div', 'asphalt-road');
-    const fin = el('div', 'finish-line-gate');
-    fin.append(el('span', 'finish-flag-tag', 'FINISH'));
-    road.append(fin);
-
-    L[k] = [];
-    cfg[k].forEach((cand, idx) => {
-      const ln = el('div', 'lane');
-      const inf = el('div', 'grid-box');
-      const ct = el('div', 'ct', '0 undi');
-      inf.append(el('div', 'nm', '#' + (idx + 1) + ' ' + cand.n), ct);
-
-      const tr = el('div', 'track-area');
-      const ru = el('div', 'runner');
-      const cr = el('div', 'crown', '👑');
-      const rig = HarleyKit.createRiderRig(cand, 'normal');
-
-      ru.append(cr, rig.el);
-      tr.append(ru);
-      ln.append(inf, tr);
-      road.append(ln);
-
-      L[k].push({
-        ru,
-        ct,
-        cr,
-        cand,
-        smokeBox: rig.smokeBox,
-        name: cand.n,
-        last: null
-      });
-    });
-
-    circuit.append(road);
-    // Bottom racing circuit red-white kerb
-    circuit.append(el('div', 'kerb-strip'));
-    V.append(circuit);
-  });
-
-  qr();
-}
-
-// Continuous subtle idle exhaust puffs so bikes look alive & "in motion" on the track
-setInterval(() => {
-  if (!cur || !cur.cfg.open) return;
-  ['king', 'queen'].forEach(k => {
-    (L[k] || []).forEach(r => {
-      if (Math.random() < 0.65) {
-        HarleyKit.emitSmoke(r.smokeBox, 1, false);
-      }
-    });
-  });
-}, 420);
-
-function spawnVoteCallout(runnerEl, diff) {
-  const tag = el('div', 'vote-pop', '+' + diff + ' BROOM! 🔥');
-  runnerEl.appendChild(tag);
-  setTimeout(() => tag.remove(), 1000);
-}
-
-function update(d) {
-  $('#cnt').textContent = '🔥 Jumlah Undi: ' + d.total;
-  const stEl = $('#race-status');
-  if (stEl) {
-    stEl.textContent = d.cfg.open ? '🟢 PERLUMBAAN SEDANG BERLANGSUNG' : '🏁 PERLUMBAAN TAMAT';
-  }
-
-  let anyNewVote = false;
-
-  ['king', 'queen'].forEach(k => {
-    const t = d.counts[k];
-    const mx = Math.max(0, ...t);
-    const sc = Math.max(mx, 10);
-    const ord = t.map((v, i) => i).sort((a, b) => t[b] - t[a]);
-
-    L[k].forEach((r, i) => {
-      // Move bike forward smoothly along circuit toward finish gate
-      const pct = Math.min(1, t[i] / sc);
-      r.ru.style.left = 'calc(' + pct + ' * (100% - 178px))';
-
-      const medal = mx > 0 ? (['🥇', '🥈', '🥉'][ord.indexOf(i)] || '🏍️') + ' ' : '';
-      r.ct.textContent = medal + t[i] + ' undi';
-      r.cr.style.display = (mx > 0 && t[i] === mx) ? 'block' : 'none';
-
-      // When a new vote arrives for this candidate!
-      if (r.last != null && t[i] > r.last) {
-        anyNewVote = true;
-        const diff = t[i] - r.last;
-        r.ru.classList.remove('boost');
-        void r.ru.offsetWidth;
-        r.ru.classList.add('boost');
-        HarleyKit.emitSmoke(r.smokeBox, 7, true);
-        spawnVoteCallout(r.ru, diff);
-      }
-      r.last = t[i];
-    });
-
-    $('#ban-' + k).textContent = (!d.cfg.open && mx > 0)
-      ? '🏆 JUARA: ' + L[k][ord[0]].name + ' 🎉'
-      : (mx > 0 ? '⚡ Mendahului: ' + L[k][ord[0]].name : 'Menunggu undian pertama...');
-  });
-
-  if (anyNewVote) {
-    HarleyKit.playBroomBroom(1.15);
-  }
-
-  // Detect transition from Open -> Closed to trigger Winner Celebration + Confetti!
-  if (wasOpen === true && d.cfg.open === false) {
-    showWinnerCelebration(d);
-  } else if (d.cfg.open === true) {
-    closeWinnerCelebration();
-  }
-  wasOpen = d.cfg.open;
-}
-
-/* ================= WINNER CELEBRATION + CONFETTI ================= */
-function startConfetti() {
-  const canvas = $('#confetti-canvas');
-  const ctx = canvas.getContext('2d');
-  let W = canvas.width = window.innerWidth;
-  let H = canvas.height = window.innerHeight;
-
-  const colors = ['#ffcf4a', '#ff6b00', '#ef4444', '#22c55e', '#38bdf8', '#f472b6', '#ffffff'];
-  const pieces = Array.from({ length: 190 }, () => ({
-    x: Math.random() * W,
-    y: Math.random() * H - H,
-    w: 7 + Math.random() * 8,
-    h: 5 + Math.random() * 6,
-    color: colors[Math.floor(Math.random() * colors.length)],
-    vy: 2.2 + Math.random() * 4.2,
-    vx: (Math.random() - 0.5) * 2.5,
-    rot: Math.random() * 360,
-    vrot: (Math.random() - 0.5) * 9
-  }));
-
-  function frame() {
-    ctx.clearRect(0, 0, W, H);
-    for (const p of pieces) {
-      p.x += p.vx;
-      p.y += p.vy;
-      p.rot += p.vrot;
-      if (p.y > H + 20) {
-        p.y = -15;
-        p.x = Math.random() * W;
-      }
-      ctx.save();
-      ctx.translate(p.x, p.y);
-      ctx.rotate((p.rot * Math.PI) / 180);
-      ctx.fillStyle = p.color;
-      ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
-      ctx.restore();
-    }
-    confettiAnim = requestAnimationFrame(frame);
-  }
-  cancelAnimationFrame(confettiAnim);
-  frame();
-}
-
-function stopConfetti() {
-  cancelAnimationFrame(confettiAnim);
-  const canvas = $('#confetti-canvas');
-  if (canvas) {
-    const ctx = canvas.getContext('2d');
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-  }
-}
-
-function showWinnerCelebration(d) {
-  const root = $('#winner-root');
-  root.textContent = '';
-
-  const winners = [];
-  [['king', '🤴 KING OF THE ROAD'], ['queen', '👸 QUEEN OF THE ROAD']].forEach(([k, title]) => {
-    const t = d.counts[k];
-    const mx = Math.max(0, ...t);
-    if (mx > 0 && d.cfg[k].length > 0) {
-      const winIdx = t.indexOf(mx);
-      winners.push({ title, cand: d.cfg[k][winIdx], votes: mx });
-    }
-  });
-
-  if (!winners.length) return;
-
-  HarleyKit.playVictoryFanfare();
-  startConfetti();
-
-  const overlay = el('div', 'winner-overlay');
-  const modal = el('div', 'winner-modal');
-  modal.append(
-    el('div', 'winner-title', '🏆 KEPUTUSAN RASMI PEMENANG 🏆'),
-    el('p', 'sub', 'Tahniah kepada juara Harley-Davidson Grand Prix!')
-  );
-
-  const grid = el('div', 'podium-grid');
-  winners.forEach(w => {
-    const card = el('div', 'podium-card');
-    card.append(el('div', 'podium-badge', w.title));
-
-    const stage = el('div', 'winner-bike-stage');
-    const rig = HarleyKit.createRiderRig(w.cand, 'winner');
-    stage.append(rig.el);
-    // Emit celebratory exhaust smoke on podium
-    setInterval(() => {
-      if (document.body.contains(rig.smokeBox)) {
-        HarleyKit.emitSmoke(rig.smokeBox, 3, true);
-      }
-    }, 350);
-
-    card.append(
-      stage,
-      el('div', 'winner-name', '👑 ' + w.cand.n),
-      el('div', 'winner-votes', 'Jumlah Undian: ' + w.votes + ' undi')
-    );
-    grid.append(card);
-  });
-
-  modal.append(grid);
-
-  const closeBtn = el('button', 'main', '🏁 Tutup Paparan Pemenang & Lihat Litar');
-  closeBtn.style.maxWidth = '360px';
-  closeBtn.onclick = closeWinnerCelebration;
-  modal.append(closeBtn);
-
-  overlay.append(modal);
-  root.append(overlay);
-}
-
-function closeWinnerCelebration() {
-  stopConfetti();
-  $('#winner-root').textContent = '';
-}
-
-const es = new EventSource('/api/events');
-es.onmessage = e => {
-  cur = JSON.parse(e.data);
-  const k = JSON.stringify(cur.cfg);
-  if (k !== key) {
-    key = k;
-    build(cur.cfg);
-  }
-  update(cur);
-};
-
-/* ================= ADMIN PANEL & INTERACTIVE PHOTO CROPPER ================= */
-const api = async (a, b) => {
-  const r = await fetch('/api/admin/' + a, {
-    method: 'POST',
-    headers: { 'x-pass': pass, 'Content-Type': 'application/json' },
-    body: JSON.stringify(b || {})
-  });
-  if (r.status === 401) {
-    sessionStorage.removeItem('pw');
-    pass = '';
-    alert('Password admin salah');
-    return null;
-  }
-  return r.json();
-};
-
-// Interactive Photo Editor: Drag to Pan/Center, Zoom Slider, Rotate Button, Circular Rider Preview
-function openPhotoEditor(file) {
-  return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(file);
-    const img = new Image();
-    img.onload = () => {
-      const root = $('#crop-root');
-      root.textContent = '';
-
-      const overlay = el('div', 'crop-overlay');
-      const box = el('div', 'crop-box');
-      box.append(
-        el('h3', '', '✂️ Laras Gambar Calon (Center & Zoom)'),
-        el('p', 'hint', 'Seret (drag) gambar untuk letak muka betul-betul di tengah bulatan penunggang.')
-      );
-
-      const canvasWrap = el('div', 'crop-canvas-wrap');
-      const canvas = document.createElement('canvas');
-      canvas.width = 280;
-      canvas.height = 280;
-      canvasWrap.append(canvas);
-      box.append(canvasWrap);
-
-      const ctx = canvas.getContext('2d');
-      const minSide = Math.min(img.width, img.height);
-      let baseScale = 280 / minSide;
-      let zoom = 1.0;
-      let rotation = 0; // degrees
-      let offsetX = 0;
-      let offsetY = 0;
-
-      function renderPreview() {
-        ctx.clearRect(0, 0, 280, 280);
-        ctx.fillStyle = '#0b0d13';
-        ctx.fillRect(0, 0, 280, 280);
-
-        ctx.save();
-        ctx.translate(140 + offsetX, 140 + offsetY);
-        ctx.rotate((rotation * Math.PI) / 180);
-        const s = baseScale * zoom;
-        ctx.scale(s, s);
-        ctx.drawImage(img, -img.width / 2, -img.height / 2);
-        ctx.restore();
-
-        // Darken outside the circular rider head cutout so admin sees exact framing
-        ctx.save();
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.58)';
-        ctx.beginPath();
-        ctx.rect(0, 0, 280, 280);
-        ctx.arc(140, 140, 122, 0, Math.PI * 2, true);
-        ctx.fill();
-
-        // Bright golden guide circle
-        ctx.strokeStyle = '#ffcf4a';
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.arc(140, 140, 122, 0, Math.PI * 2);
-        ctx.stroke();
-
-        // Crosshair center guide
-        ctx.strokeStyle = 'rgba(255, 207, 74, 0.35)';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(140, 115); ctx.lineTo(140, 165);
-        ctx.moveTo(115, 140); ctx.lineTo(165, 140);
-        ctx.stroke();
-        ctx.restore();
-      }
-
-      // Drag to Pan logic
-      let dragging = false, lastX = 0, lastY = 0;
-      canvasWrap.onpointerdown = e => {
-        dragging = true;
-        lastX = e.clientX;
-        lastY = e.clientY;
-        canvasWrap.setPointerCapture(e.pointerId);
-      };
-      canvasWrap.onpointermove = e => {
-        if (!dragging) return;
-        offsetX += e.clientX - lastX;
-        offsetY += e.clientY - lastY;
-        lastX = e.clientX;
-        lastY = e.clientY;
-        renderPreview();
-      };
-      canvasWrap.onpointerup = () => { dragging = false; };
-
-      // Sliders & Controls
-      const controls = el('div', 'crop-controls');
-
-      const zoomRow = el('div', 'crop-ctrl-row');
-      const zoomSlider = document.createElement('input');
-      zoomSlider.type = 'range';
-      zoomSlider.min = '0.5';
-      zoomSlider.max = '3.0';
-      zoomSlider.step = '0.02';
-      zoomSlider.value = '1.0';
-      zoomSlider.oninput = () => {
-        zoom = parseFloat(zoomSlider.value);
-        renderPreview();
-      };
-      zoomRow.append(el('span', '', '🔍 Zoom:'), zoomSlider);
-
-      const nudgeRow = el('div', 'crop-btns');
-      const btnLeft = el('button', '', '⬅️');
-      const btnRight = el('button', '', '➡️');
-      const btnUp = el('button', '', '⬆️');
-      const btnDown = el('button', '', '⬇️');
-      const btnRot = el('button', '', '🔄 Pusing 90°');
-      const btnReset = el('button', '', '🎯 Auto Center');
-
-      btnLeft.onclick = () => { offsetX -= 8; renderPreview(); };
-      btnRight.onclick = () => { offsetX += 8; renderPreview(); };
-      btnUp.onclick = () => { offsetY -= 8; renderPreview(); };
-      btnDown.onclick = () => { offsetY += 8; renderPreview(); };
-      btnRot.onclick = () => { rotation = (rotation + 90) % 360; renderPreview(); };
-      btnReset.onclick = () => {
-        offsetX = 0;
-        offsetY = 0;
-        zoom = 1.0;
-        rotation = 0;
-        zoomSlider.value = '1.0';
-        renderPreview();
-      };
-
-      nudgeRow.append(btnLeft, btnUp, btnDown, btnRight, btnRot, btnReset);
-      controls.append(zoomRow, nudgeRow);
-      box.append(controls);
-
-      const actionRow = el('div', 'crop-btns');
-      const cancelBtn = el('button', '', 'Batal');
-      const saveBtn = el('button', 'main', '✅ Guna Gambar Ini');
-      saveBtn.style.marginTop = '0';
-      saveBtn.style.width = 'auto';
-      saveBtn.style.padding = '10px 22px';
-
-      cancelBtn.onclick = () => {
-        URL.revokeObjectURL(url);
-        root.textContent = '';
-        resolve(null);
-      };
-
-      saveBtn.onclick = () => {
-        // Export crisp 360x360 cropped output matching the inner circle
-        const out = document.createElement('canvas');
-        out.width = 360;
-        out.height = 360;
-        const octx = out.getContext('2d');
-        octx.fillStyle = '#181a20';
-        octx.fillRect(0, 0, 360, 360);
-
-        const factor = 360 / 244; // maps the 244px diameter guide circle to full 360px
-        octx.save();
-        octx.translate(180 + offsetX * factor, 180 + offsetY * factor);
-        octx.rotate((rotation * Math.PI) / 180);
-        const s = baseScale * zoom * factor;
-        octx.scale(s, s);
-        octx.drawImage(img, -img.width / 2, -img.height / 2);
-        octx.restore();
-
-        URL.revokeObjectURL(url);
-        root.textContent = '';
-        resolve(out.toDataURL('image/jpeg', 0.9));
-      };
-
-      actionRow.append(cancelBtn, saveBtn);
-      box.append(actionRow);
-      overlay.append(box);
-      root.append(overlay);
-      renderPreview();
-    };
-    img.onerror = () => {
-      URL.revokeObjectURL(url);
-      reject(new Error('Gagal membaca gambar'));
-    };
-    img.src = url;
-  });
-}
-
-function pick(k, i) {
-  const f = document.createElement('input');
-  f.type = 'file';
-  f.accept = 'image/*';
-  f.onchange = async () => {
-    if (!f.files[0]) return;
-    try {
-      const croppedDataUrl = await openPhotoEditor(f.files[0]);
-      if (!croppedDataUrl) return;
-      const r = await api('photo', { data: croppedDataUrl });
-      if (r && r.p) {
-        draft[k][i].p = r.p;
-        adminRender();
-      }
-    } catch (e) {
-      alert('Gagal muat naik gambar');
-    }
-  };
-  f.click();
-}
-
-$('#gear').onclick = () => {
-  if (!pass) {
-    pass = prompt('Masukkan Password Admin:') || '';
-    sessionStorage.setItem('pw', pass);
-  }
-  draft = JSON.parse(JSON.stringify(cur.cfg));
-  adminRender();
-};
-
-function adminRender() {
-  A.textContent = '';
-  const p = el('div', 'panel');
-  p.append(el('b', '', '⚙️ Tetapan Perlumbaan & Calon Harley'));
-
-  const ti = el('input');
-  ti.value = draft.title;
-  ti.oninput = () => (draft.title = ti.value);
-  p.append(el('p', 'hint', 'Tajuk Acara'), ti);
-
-  [['king', '🤴 Calon King'], ['queen', '👸 Calon Queen']].forEach(([k, lab]) => {
-    p.append(el('h3', '', lab));
-    draft[k].forEach((c, i) => {
-      const r = el('div', 'crow'), n = el('input'), e = el('input', 'emo');
-      n.value = c.n;
-      n.placeholder = 'Nama calon';
-      n.oninput = () => (c.n = n.value);
-
-      e.value = c.e || '';
-      e.maxLength = 4;
-      e.title = 'Emoji (jika tiada gambar)';
-      e.oninput = () => (c.e = e.value);
-
-      const ph = el('button', '', '📷 Muat Naik & Edit');
-      ph.title = 'Upload gambar & laras posisi muka';
-      ph.onclick = () => pick(k, i);
-
-      const x = el('button', '', '✕');
-      x.onclick = () => {
-        draft[k].splice(i, 1);
-        adminRender();
-      };
-
-      r.append(av(c), n, e, ph, x);
-      p.append(r);
-    });
-
-    const ad = el('button', '', '+ Tambah Calon'), w = el('div', 'row');
-    ad.onclick = () => {
-      draft[k].push({ n: '', e: '😎' });
-      adminRender();
-    };
-    w.append(ad);
-    p.append(w);
-  });
-
-  p.append(el('p', 'hint', 'Tip: Klik "📷 Muat Naik & Edit" untuk laras zoom & posisi muka calon di atas motor Harley. Klik "⏹️ Tutup Undian" di akhir acara untuk umumkan pemenang beserta confetti!'));
-
-  const row = el('div', 'row'), sv = (x, c) => {
-    const b = el('button', '', x);
-    b.onclick = c;
-    row.append(b);
-  };
-
-  sv('💾 Simpan Tetapan', async () => {
-    if (await api('cfg', draft)) alert('Tetapan disimpan ✅');
-  });
-
-  sv(cur.cfg.open ? '🏁 Tutup Undian & Umum Pemenang 🏆' : '▶️ Buka Semula Undian', async () => {
-    await api('open', { open: !cur.cfg.open });
-    adminRender();
-  });
-
-  sv('🗑️ Reset Semua Undi', async () => {
-    if (confirm('Padam SEMUA undian dan mula perlumbaan baru?')) {
-      await api('reset');
-    }
-  });
-
-  p.append(row);
-  A.append(p);
-}
-</script>
-</body>
-</html>
+const $=s=>document.querySelector(s),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const av=c=>{const d=el('div','av');if(c.p){const i=new Image();i.src='/uploads/'+c.p;d.append(i)}else d.append(el('span','em',c.e||'🙂'));return d};
+const W=681,H=580,D="M224 309C199.8 311 104.2 319.2 79 321C53.8 322.8 75 320.7 73 320C71 319.3 68.7 318.2 67 317C65.3 315.8 64.2 314.7 63 313C61.8 311.3 60.5 309.2 60 307C59.5 304.8 59.7 302.3 60 300C60.3 297.7 60.7 295 62 293C63.3 291 65.7 289.2 68 288C70.3 286.8 73.2 286.2 76 286C78.8 285.8 80.8 285.8 85 287C89.2 288.2 97.3 292.2 101 293C104.7 293.8 105.3 292.8 107 292C108.7 291.2 110 289.7 111 288C112 286.3 113 284.2 113 282C113 279.8 112.2 277.5 111 275C109.8 272.5 108.7 270.7 106 267C103.3 263.3 97.7 256.7 95 253C92.3 249.3 91.3 248 90 245C88.7 242 87.7 238.3 87 235C86.3 231.7 86.2 228.7 86 225C85.8 221.3 85.7 219.7 86 213C86.3 206.3 86.8 191.8 88 185C89.2 178.2 91 176.3 93 172C95 167.7 97.7 162.7 100 159C102.3 155.3 104 153.2 107 150C110 146.8 114.3 142.8 118 140C121.7 137.2 125.2 135 129 133C132.8 131 128 132.3 141 128C154 123.7 187.7 113.8 207 107C226.3 100.2 243.2 92.7 257 87C270.8 81.3 281 77 290 73C299 69 306.2 65.2 311 63C315.8 60.8 316.8 60.5 319 60C321.2 59.5 322.3 59.5 324 60C325.7 60.5 327.8 61.5 329 63C330.2 64.5 329.2 59.3 331 69C332.8 78.7 337.5 108 340 121C342.5 134 343.7 137.2 346 147C348.3 156.8 351.7 172.5 354 180C356.3 187.5 358 188.5 360 192C362 195.5 363.2 198 366 201C368.8 204 373.3 207.5 377 210C380.7 212.5 384.3 214.5 388 216C391.7 217.5 395.3 218.5 399 219C402.7 219.5 406.2 219.3 410 219C413.8 218.7 417.8 218.2 422 217C426.2 215.8 431.3 213.8 435 212C438.7 210.2 439.7 210.2 444 206C448.3 201.8 456.7 191 461 187C465.3 183 466.3 183.7 470 182C473.7 180.3 478.8 177.8 483 177C487.2 176.2 491.2 176.7 495 177C498.8 177.3 502.7 178.2 506 179C509.3 179.8 512.2 180.3 515 182C517.8 183.7 505.3 169.3 523 189C540.7 208.7 604.7 280.7 621 300C637.3 319.3 621.3 303 621 305C620.7 307 622 304.7 619 312C616 319.3 606.5 342.3 603 349C599.5 355.7 599.8 351.2 598 352C596.2 352.8 607.8 352.8 592 354C576.2 355.2 531.8 356.5 503 359C474.2 361.5 440.7 366.2 419 369C397.3 371.8 381.3 374.2 373 376C364.7 377.8 370 378.3 369 380C368 381.7 366.7 384 367 386C367.3 388 364.8 388 371 392C377.2 396 397.3 405.7 404 410C410.7 414.3 409 415 411 418C413 421 414.7 424.5 416 428C417.3 431.5 418.7 434.5 419 439C419.3 443.5 418.5 450.2 418 455C417.5 459.8 416.8 463.7 416 468C415.2 472.3 414.8 476 413 481C411.2 486 408.2 492.3 405 498C401.8 503.7 397 511.5 394 515C391 518.5 389.2 518.2 387 519C384.8 519.8 383.2 520 381 520C378.8 520 376 519.8 374 519C372 518.2 386.8 529.7 369 515C351.2 500.3 285.3 445.5 267 431C248.7 416.5 261.8 428.5 259 428C256.2 427.5 253.2 427.7 250 428C246.8 428.3 247.8 426.5 240 430C232.2 433.5 210.8 445.3 203 449C195.2 452.7 196.7 451.2 193 452C189.3 452.8 184.7 453.7 181 454C177.3 454.3 176 454.7 171 454C166 453.3 156.5 451.5 151 450C145.5 448.5 141.5 447 138 445C134.5 443 133.3 441.7 130 438C126.7 434.3 120.7 427.3 118 423C115.3 418.7 114.7 415 114 412C113.3 409 113.3 407.5 114 405C114.7 402.5 115.5 399 118 397C120.5 395 59.7 406 129 393C198.3 380 465.5 332.3 534 319C602.5 305.7 538.3 315.5 540 313C541.7 310.5 543.7 307 544 304C544.3 301 543.7 297.7 542 295C540.3 292.3 537.3 289.5 534 288C530.7 286.5 573.7 282.5 522 286C470.3 289.5 273.7 305.2 224 309C174.3 312.8 248.2 307 224 309Z",COL=['#00f0ff','#ff2bd6','#b6ff00','#ffb000','#9b5cff','#ff4d4d','#ffffff','#00ff9d'];
+const TOP='<svg viewBox="0 0 60 26"><rect x="1" y="9" width="13" height="8" rx="3" fill="#0b0b0b" stroke="#555"/><rect x="45" y="10" width="11" height="6" rx="3" fill="#0b0b0b" stroke="#555"/><ellipse cx="29" cy="13" rx="15" ry="6.5" fill="#0d0d0d" stroke="#9aa" stroke-width="1.2"/><path d="M16 13H42" stroke="var(--c)" stroke-width="1.5"/><path d="M8 20L24 19M8 6L24 7" stroke="#e6edf3" stroke-width="2" stroke-linecap="round"/><path d="M42 2V24" stroke="#e6edf3" stroke-width="2.5" stroke-linecap="round"/><circle cx="58" cy="13" r="2" fill="#fff6a8"/></svg>';
+const HARLEY='<svg viewBox="0 0 260 140"><path d="M100 106L14 112" stroke="#cfd8dc" stroke-width="7" stroke-linecap="round"/><circle cx="50" cy="100" r="30" fill="#0a0a0a" stroke="#222" stroke-width="8"/><circle cx="50" cy="100" r="20" fill="#111" stroke="#cfd8dc" stroke-width="3"/><circle cx="210" cy="100" r="30" fill="#0a0a0a" stroke="#222" stroke-width="8"/><circle cx="210" cy="100" r="20" fill="#111" stroke="#cfd8dc" stroke-width="3"/><path d="M18 92Q50 52 92 68L92 80Q56 72 24 100Z" fill="#0a0a0a" stroke="#555"/><rect x="100" y="80" width="46" height="28" rx="5" fill="#1a1a1a" stroke="#bbb"/><rect x="106" y="64" width="12" height="18" fill="#cfd8dc"/><rect x="126" y="64" width="12" height="18" fill="#cfd8dc"/><path d="M70 62Q100 52 130 62L130 74L70 76Z" fill="#111" stroke="#444"/><path d="M125 58Q150 38 178 60L172 74L128 74Z" fill="#0b0b0b" stroke="#777"/><path d="M132 62Q152 48 172 62" stroke="var(--c)" stroke-width="3" fill="none"/><path d="M178 62L208 100" stroke="#cfd8dc" stroke-width="5" stroke-linecap="round"/><path d="M176 60V42Q178 34 194 36" stroke="#cfd8dc" stroke-width="4" fill="none" stroke-linecap="round"/><circle cx="198" cy="78" r="8" fill="#fff3b0" stroke="#cfd8dc" stroke-width="2"/><path d="M92 66Q104 38 128 42L166 48L176 42L178 52L132 62L92 74Z" fill="#161616" stroke="var(--c)" stroke-width="1.5"/></svg>';
+let key='',cur=null,RC={},prev=null,last=performance.now(),on=false,ac=null,FIN=false,SHOWN=false,conf=false,CP=[],draft=null,pass=sessionStorage.getItem('pw')||'';
+/* sound */
+function rev(){if(!ac||!on)return;const t=ac.currentTime,f=ac.createBiquadFilter(),g=ac.createGain();f.type='lowpass';f.frequency.value=900;
+ [['sawtooth',70,250],['square',35,125]].forEach(([ty,a,b])=>{const o=ac.createOscillator();o.type=ty;o.frequency.setValueAtTime(a,t);o.frequency.exponentialRampToValueAtTime(b,t+.4);o.frequency.exponentialRampToValueAtTime(a*1.5,t+.9);o.connect(f);o.start(t);o.stop(t+1)});
+ g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.35,t+.1);g.gain.exponentialRampToValueAtTime(.0001,t+1);f.connect(g);g.connect(ac.destination)}
+function fan(){if(!ac||!on)return;[523,659,784,1047,784,1047].forEach((fr,i)=>{const t=ac.currentTime+i*.18,o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=fr;g.gain.setValueAtTime(.15,t);g.gain.exponentialRampToValueAtTime(.001,t+.17);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+.18)})}
+function toast(t){const d=el('div','toast',t);$('#toasts').append(d);setTimeout(()=>d.remove(),3200)}
+/* build */
+async function qr(){const i=await(await fetch('/api/info')).json(),h=location.hostname;
+ const host=(h==='localhost'||h==='127.0.0.1')&&i.ips[0]?i.ips[0]+':'+i.port:location.host,url=location.protocol+'//'+host+'/';
+ $('#qr').textContent='';try{new QRCode($('#qr'),{text:url,width:130,height:130})}catch(e){}$('#url').textContent=url}
+function mk(k,cfg){const pan=el('div','race'),ban=el('div','ban'),circ=el('div','circ');circ.style.aspectRatio=W+' / '+H;
+ circ.innerHTML='<svg viewBox="0 0 '+W+' '+H+'"><defs><pattern id="chk" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="#111"/><rect width="3" height="3" fill="#fff"/><rect x="3" y="3" width="3" height="3" fill="#fff"/></pattern></defs><path class="kerb" d="'+D+'"/><path class="asph" d="'+D+'"/><path class="mid" d="'+D+'"/></svg>';
+ const svg=circ.firstChild,pth=svg.querySelector('.asph'),L=pth.getTotalLength(),p0=pth.getPointAtLength(0),p1=pth.getPointAtLength(3);
+ svg.insertAdjacentHTML('beforeend','<g transform="translate('+p0.x+' '+p0.y+') rotate('+Math.atan2(p1.y-p0.y,p1.x-p0.x)*180/Math.PI+')"><rect x="-3" y="-15" width="6" height="30" fill="url(#chk)"/></g>');
+ const cv=document.createElement('canvas');circ.append(cv);
+ const bikes=cfg[k].map((c,i)=>{const u=el('div','unit'),bk=el('div','bk'),ph=el('div','ph'),cr=el('div','crown','👑');u.style.setProperty('--c',COL[i%COL.length]);bk.innerHTML=TOP;ph.append(av(c));u.append(bk,ph,cr);circ.append(u);return{u,bk,cr,d:-i*45-20,boost:0,sp:0}});
+ const lb=el('div','lb'),rows=cfg[k].map(c=>{const r=el('div','lbr'),b=el('div','bar'),f=el('i'),ct=el('b','ct','0');b.append(f);r.append(av(c),el('span','nm',c.n),b,ct);lb.append(r);return{r,f,ct}});
+ pan.append(el('h2','',k==='king'?'🤴 KING':'👸 QUEEN'),ban,circ,lb);
+ RC[k]={cfg:cfg[k],circ,cv,L,pth,bikes,rows,lb,ban,parts:[],votes:cfg[k].map(()=>0),mx:0,fin:false,done:false,win:-1,tgt:0};return pan}
+function build(cfg){const v=$('#v');v.textContent='';RC={};prev=null;FIN=SHOWN=false;
+ const top=el('div','top'),l=el('div'),u=el('p','sub'),c=el('p','sub'),sb=el('button','s',on?'🔊 Bunyi ON':'🔇 Klik untuk aktifkan bunyi');u.id='url';c.id='cnt';
+ sb.onclick=()=>{if(!ac)ac=new(window.AudioContext||window.webkitAudioContext)();ac.resume();on=!on;sb.textContent=on?'🔊 Bunyi ON':'🔇 Bunyi OFF';if(on)rev()};
+ l.append(el('h1','',cfg.title),el('p','sub','📱 Scan QR untuk undi King & Queen!'),u,c,sb);
+ const q=el('div');q.id='qr';top.append(l,q);v.append(top);const rs=el('div','races');v.append(rs);
+ ['king','queen'].forEach(k=>rs.append(mk(k,cfg)));qr()}
+function update(d){$('#cnt').textContent='Jumlah undi: '+d.total;let hit=0;
+ ['king','queen'].forEach(k=>{const r=RC[k],t=d.counts[k];r.votes=t;r.mx=Math.max(0,...t);
+  const ord=t.map((v,i)=>i).sort((a,b)=>t[b]-t[a]);
+  r.rows.forEach((w,i)=>{w.ct.textContent=t[i];w.f.style.width=(r.mx?t[i]/r.mx*100:0)+'%'});
+  ord.forEach(i=>r.lb.append(r.rows[i].r));
+  r.bikes.forEach((b,i)=>{b.cr.style.display=(r.mx>0&&t[i]===r.mx)?'block':'none';
+   const was=prev?prev[k][i]:null;if(was!=null&&t[i]>was){b.boost+=140*(t[i]-was>1?1.5:1);if(hit++<3)toast('🏍️ +'+(t[i]-was)+' undi untuk '+r.cfg[i].n)}})});
+ if(hit)rev();prev=JSON.parse(JSON.stringify(d.counts));
+ const A=!d.cfg.open&&d.total>0;
+ if(A&&!FIN){FIN=true;SHOWN=false;for(const k in RC){const r=RC[k];if(r.mx>0){r.win=r.votes.indexOf(r.mx);const b=r.bikes[r.win];r.tgt=(Math.floor(b.d/r.L)+1)*r.L;r.fin=true;r.done=false}}}
+ else if(!A&&FIN){FIN=false;for(const k in RC){RC[k].fin=false;RC[k].done=false;RC[k].win=-1;RC[k].ban.textContent=''}$('#win').className='win';conf=false}}
+function showWin(){const o=$('#win');o.textContent='';o.className='win on';const row=el('div','wrow');
+ ['king','queen'].forEach(k=>{const r=RC[k];if(r.win<0)return;const c=r.cfg[r.win],card=el('div','wcard'),hl=el('div','harley'),ph=el('div','wph');
+  card.style.setProperty('--c',COL[r.win%COL.length]);hl.innerHTML=HARLEY;ph.append(av(c));hl.append(ph);
+  card.append(el('h2','',k==='king'?'👑 KING':'👑 QUEEN'),hl,el('div','wn',c.n),el('div','wv',r.votes[r.win]+' undi'));row.append(card)});
+ const x=el('button','s','✕ Tutup');x.onclick=()=>{o.className='win';conf=false};o.append(el('h1','','🏆 PEMENANG 🏆'),row,x);conf=true;fan();setTimeout(()=>{conf=false},12000)}
+/* animation loop */
+const cf=$('#cf'),cc=cf.getContext('2d');
+function confetti(dt){if(cf.width!==innerWidth){cf.width=innerWidth;cf.height=innerHeight}cc.clearRect(0,0,cf.width,cf.height);
+ if(conf)for(let i=0;i<4;i++)CP.push({x:Math.random()*cf.width,y:-10,vx:(Math.random()-.5)*120,vy:80+Math.random()*160,w:6+Math.random()*6,h:8+Math.random()*8,c:COL[Math.random()*8|0],a:Math.random()*6,s:(Math.random()-.5)*10});
+ CP=CP.filter(p=>p.y<cf.height+20);CP.forEach(p=>{p.x+=p.vx*dt;p.y+=p.vy*dt;p.a+=p.s*dt;cc.save();cc.translate(p.x,p.y);cc.rotate(p.a);cc.fillStyle=p.c;cc.fillRect(-p.w/2,-p.h/2,p.w,p.h);cc.restore()})}
+function tick(now){const dt=Math.min(.05,(now-last)/1000);last=now;
+ for(const k in RC){const r=RC[k],cv=r.cv,cx=cv.getContext('2d');
+  if(cv.width!==r.circ.clientWidth||cv.height!==r.circ.clientHeight){cv.width=r.circ.clientWidth;cv.height=r.circ.clientHeight}
+  const sx=cv.width/W;cx.clearRect(0,0,cv.width,cv.height);
+  r.bikes.forEach((b,i)=>{let tv=55+150*(r.votes[i]||0)/Math.max(r.mx,4)+b.boost;
+   if(r.fin)tv=(i===r.win&&!r.done)?260:0;
+   b.boost*=Math.exp(-dt*1.2);b.sp+=(tv-b.sp)*Math.min(1,dt*(r.fin?1.6:2.5));b.d+=b.sp*dt;
+   if(r.fin&&i===r.win&&!r.done&&b.d>=r.tgt){b.d=r.tgt;r.done=true;b.sp=0;r.ban.textContent='🏆 Pemenang: '+r.cfg[i].n+' 🎉'}
+   const s=((b.d%r.L)+r.L)%r.L,p=r.pth.getPointAtLength(s),q=r.pth.getPointAtLength((s+3)%r.L),a=Math.atan2(q.y-p.y,q.x-p.x);
+   b.u.style.left=p.x/W*100+'%';b.u.style.top=p.y/H*100+'%';b.bk.style.transform='rotate('+a*57.3+'deg)';
+   const e=(b.sp-100)/160;if(e>0&&r.parts.length<300&&Math.random()<e*dt*45)r.parts.push({x:p.x-Math.cos(a)*16,y:p.y-Math.sin(a)*16,vx:-Math.cos(a)*10+(Math.random()-.5)*10,vy:-Math.sin(a)*10-8+(Math.random()-.5)*10,l:1,r:3,f:b.boost>40})});
+  r.parts=r.parts.filter(q=>(q.l-=dt/1.1)>0);
+  r.parts.forEach(q=>{q.x+=q.vx*dt;q.y+=q.vy*dt;q.r+=dt*9;cx.fillStyle=q.f?'rgba(255,150,50,'+q.l*.6+')':'rgba(200,200,210,'+q.l*.45+')';cx.beginPath();cx.arc(q.x*sx,q.y*sx,q.r*sx,0,7);cx.fill()})}
+ if(FIN&&!SHOWN&&Object.values(RC).every(r=>r.mx===0||r.done)){SHOWN=true;setTimeout(showWin,800)}
+ confetti(dt);requestAnimationFrame(tick)}
+requestAnimationFrame(tick);
+const es=new EventSource('/api/events');
+es.onmessage=e=>{cur=JSON.parse(e.data);const k=JSON.stringify(Object.assign({},cur.cfg,{open:0}));if(k!==key){key=k;build(cur.cfg)}update(cur)};
+/* admin */
+const api=async(a,b)=>{const r=await fetch('/api/admin/'+a,{method:'POST',headers:{'x-pass':pass,'Content-Type':'application/json'},body:JSON.stringify(b||{})});
+ if(r.status===401){sessionStorage.removeItem('pw');pass='';alert('Password salah');return null}return r.json()};
+function fit(f,m){return new Promise((ok,no)=>{const im=new Image(),u=URL.createObjectURL(f);im.onload=()=>{const s=Math.min(1,m/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*s;c.height=im.height*s;c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.88))};im.onerror=no;im.src=u})}
+function crop(src,cr,done){const M=$('#md');M.textContent='';M.className='modal on';const bx=el('div','mbox'),cv=document.createElement('canvas'),sl=document.createElement('input'),im=new Image();
+ cv.width=cv.height=280;sl.type='range';sl.min=1;sl.max=4;sl.step=.01;let x=0,y=0,z=1,dr=null;if(cr){x=cr[0]*280;y=cr[1]*280;z=cr[2]}sl.value=z;
+ const sc=()=>Math.max(280/im.width,280/im.height)*z,cl=()=>{const s=sc(),mx=Math.max(0,(im.width*s-280)/2),my=Math.max(0,(im.height*s-280)/2);x=Math.min(mx,Math.max(-mx,x));y=Math.min(my,Math.max(-my,y))};
+ const draw=c=>{const g=c.getContext('2d'),k=c.width/280,s=sc()*k;g.fillStyle='#000';g.fillRect(0,0,c.width,c.height);g.drawImage(im,c.width/2+x*k-im.width*s/2,c.height/2+y*k-im.height*s/2,im.width*s,im.height*s)};
+ const paint=()=>{draw(cv);const g=cv.getContext('2d');g.fillStyle='rgba(0,0,0,.65)';g.beginPath();g.rect(0,0,280,280);g.arc(140,140,138,0,7,true);g.fill('evenodd');g.strokeStyle='#00f0ff';g.lineWidth=2;g.beginPath();g.arc(140,140,138,0,7);g.stroke()};
+ cv.onpointerdown=e=>{dr=[e.clientX,e.clientY,x,y];cv.setPointerCapture(e.pointerId)};cv.onpointermove=e=>{if(dr){x=dr[2]+e.clientX-dr[0];y=dr[3]+e.clientY-dr[1];cl();paint()}};cv.onpointerup=()=>dr=null;
+ sl.oninput=()=>{z=+sl.value;cl();paint()};cv.onwheel=e=>{e.preventDefault();z=Math.min(4,Math.max(1,z-e.deltaY/500));sl.value=z;cl();paint()};
+ const ok=el('button','main','✔ Guna gambar ni'),no=el('button','s','Batal');
+ ok.onclick=()=>{const o=document.createElement('canvas');o.width=o.height=320;draw(o);M.className='modal';done(o.toDataURL('image/jpeg',.88),[x/280,y/280,z])};no.onclick=()=>M.className='modal';
+ bx.append(el('b','','Seret untuk alih, slider untuk zoom'),el('br'),cv,sl,ok,no);M.append(bx);im.onload=()=>{cl();paint()};im.src=src}
+function pick(k,i,edit){const c=draft[k][i];
+ if(edit&&c.o)return crop('/uploads/'+c.o,c.cr,async(d,cr)=>{const r=await api('photo',{data:d});if(r&&r.p){c.p=r.p;c.cr=cr;adminRender()}});
+ const f=document.createElement('input');f.type='file';f.accept='image/*';
+ f.onchange=async()=>{if(!f.files[0])return;const o=await fit(f.files[0],900);crop(o,null,async(d,cr)=>{const a=await api('photo',{data:d}),b=await api('photo',{data:o});if(a&&b){c.p=a.p;c.o=b.p;c.cr=cr;adminRender()}})};f.click()}
+$('#gear').onclick=()=>{if(!pass){pass=prompt('Password admin:')||'';sessionStorage.setItem('pw',pass)}draft=JSON.parse(JSON.stringify(cur.cfg));adminRender()};
+function adminRender(){const A=$('#a');A.textContent='';const p=el('div','panel');p.append(el('b','','⚙️ Tetapan'));
+ const ti=el('input');ti.value=draft.title;ti.oninput=()=>draft.title=ti.value;p.append(el('p','hint','Tajuk'),ti);
+ [['king','Calon King'],['queen','Calon Queen']].forEach(([k,lab])=>{p.append(el('h3','',lab));
+  draft[k].forEach((c,i)=>{const r=el('div','crow'),n=el('input'),e=el('input','emo');
+   n.value=c.n;n.placeholder='Nama';n.oninput=()=>c.n=n.value;e.value=c.e||'';e.maxLength=4;e.title='Emoji (jika tiada gambar)';e.oninput=()=>c.e=e.value;
+   const ph=el('button','','📷'),ed=el('button','','✂️'),x=el('button','','✕');ph.title='Upload gambar';ed.title='Adjust gambar';ed.disabled=!c.o;
+   ph.onclick=()=>pick(k,i);ed.onclick=()=>pick(k,i,true);x.onclick=()=>{draft[k].splice(i,1);adminRender()};
+   r.append(av(c),n,e,ph,ed,x);p.append(r)});
+  const ad=el('button','','+ Tambah calon'),w=el('div','row');ad.onclick=()=>{draft[k].push({n:'',e:'🙂'});adminRender()};w.append(ad);p.append(w)});
+ p.append(el('p','hint','Siapkan calon SEBELUM undian bermula. Jangan buang/ubah susunan calon selepas orang mula mengundi.'));
+ const row=el('div','row'),sv=(x,c)=>{const b=el('button','',x);b.onclick=c;row.append(b)};
+ sv('💾 Simpan',async()=>{if(await api('cfg',draft))alert('Disimpan ✅')});
+ sv(cur.cfg.open?'⏹️ Tutup undian':'▶️ Buka undian',async()=>{await api('open',{open:!cur.cfg.open});adminRender()});
+ sv('🗑️ Reset semua undi',async()=>{if(confirm('Padam SEMUA undi?'))await api('reset')});
+ p.append(row);A.append(p)}
+</script></body></html>
