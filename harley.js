@@ -2,10 +2,9 @@
 window.HarleyKit = (function () {
   let audioCtx = null;
   let muted = false;
-  const engineUrl = 'https://soundbible.com/grab.php?id=2211&type=wav'; // Real Harley-Davidson recording, Daniel Simion, CC BY 3.0
-  const fallbackEngineUrl = 'https://sfxmint.com/dl/motorcycle-start-11.mp3'; // CC0 chopper/V-twin rev backup
+  const engineUrl = '/audio/vtwin-engine-loop.wav'; // Locally bundled V-twin-style engine loop; no external hotlink.
   let engineAudio = null;
-  let poolIndex = 0;
+  let revAudio = null;
 
   function initAudio() {
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -14,27 +13,33 @@ window.HarleyKit = (function () {
     return audioCtx;
   }
 
-  function playBroomBroom(intensity = 1) {
-    if (muted) return;
+  function startEngineLoop(volume = 0.32) {
+    if (muted) return Promise.reject(new Error('Audio is muted'));
     initAudio();
-    // Don't layer long engine recordings on top of one another during a burst of votes.
-    if (engineAudio && !engineAudio.paused) return;
+    if (!engineAudio) {
+      engineAudio = new Audio(engineUrl);
+      engineAudio.preload = 'auto';
+      engineAudio.loop = true;
+    }
+    engineAudio.volume = Math.max(0.05, Math.min(1, volume));
+    return engineAudio.play();
+  }
+
+  function stopEngineLoop() {
+    if (engineAudio) engineAudio.pause();
+  }
+
+  function playBroomBroom(intensity = 1) {
+    if (muted || (engineAudio && !engineAudio.paused)) return;
+    initAudio();
+    if (revAudio && !revAudio.paused) return;
     const a = new Audio(engineUrl);
-    engineAudio = a;
+    revAudio = a;
     a.preload = 'auto';
+    a.loop = false;
     a.volume = Math.max(0.12, Math.min(1, 0.66 * intensity));
-    let triedFallback = false;
-    const fallback = () => {
-      if (triedFallback) return;
-      triedFallback = true;
-      a.src = fallbackEngineUrl;
-      a.load();
-      const retry = a.play();
-      if (retry && retry.catch) retry.catch(() => {});
-    };
-    a.onerror = fallback;
     const playback = a.play();
-    if (playback && playback.catch) playback.catch(fallback);
+    if (playback && playback.catch) playback.catch(() => {});
   }
 
   // Original firework crackle/boom made with Web Audio; no external sound file required.
@@ -81,7 +86,7 @@ window.HarleyKit = (function () {
   function playVictoryFanfare() { playFireworks(); }
   function setMuted(m) {
     muted = !!m;
-    if (muted && engineAudio) engineAudio.pause();
+    if (muted) { if (engineAudio) engineAudio.pause(); if (revAudio) revAudio.pause(); }
     return muted;
   }
   function isMuted() { return muted; }
@@ -259,7 +264,7 @@ window.HarleyKit = (function () {
   }
 
   return {
-    initAudio, playBroomBroom, playVictoryFanfare, playFireworks,
+    initAudio, startEngineLoop, stopEngineLoop, playBroomBroom, playVictoryFanfare, playFireworks,
     setMuted, isMuted, createRiderRig, emitSmoke
   };
 })();

@@ -7,3 +7,5 @@ services:
     envVars:
       - key: ADMIN_PASS
         sync: false
+      - key: STORAGE_DIR
+        sync: false

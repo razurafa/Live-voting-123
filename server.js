@@ -7,9 +7,11 @@ const os = require('os');
 
 const PORT = Number(process.env.PORT || 3000);
 const PASS = process.env.ADMIN_PASS || 'admin123';
-const DATA = path.join(__dirname, 'data.json');
-const UP = path.join(__dirname, 'uploads');
+const STORE = process.env.STORAGE_DIR || __dirname;
+const DATA = path.join(STORE, 'data.json');
+const UP = path.join(STORE, 'uploads');
 const PUB = __dirname;
+fs.mkdirSync(STORE, { recursive: true });
 fs.mkdirSync(UP, { recursive: true });
 
 const defaultCfg = () => ({
@@ -18,6 +20,8 @@ const defaultCfg = () => ({
   open: true,
   kingTitle: 'KING GRAND PRIX',
   queenTitle: 'QUEEN GRAND PRIX',
+  raceTarget: 50,
+  logo: '',
   king: [
     { n: 'Candidate King 1', e: '🤴' },
     { n: 'Candidate King 2', e: '🦁' },
@@ -67,10 +71,9 @@ function leadersFor(c, key) {
 function publicView() {
   const c = counts();
   const positions = { king: [], queen: [] };
+  const target = Math.max(1, Number(S.cfg.raceTarget || 50));
   for (const key of ['king', 'queen']) {
-    const max = Math.max(0, ...c[key]);
-    const scale = Math.max(max, 10);
-    positions[key] = c[key].map(v => max > 0 ? Math.min(1, v / scale) : 0);
+    positions[key] = c[key].map(v => Math.min(1, Math.max(0, v / target)));
   }
   return {
     cfg: S.cfg,
@@ -118,7 +121,7 @@ const json = (res, obj, status = 200) => {
 };
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'application/javascript; charset=utf-8',
-  '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.wav': 'audio/wav', '.mp3': 'audio/mpeg'
+  '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.wav': 'audio/wav', '.mp3': 'audio/mpeg'
 };
 function sendFile(res, filePath) {
   fs.readFile(filePath, (err, data) => {
@@ -181,7 +184,7 @@ http.createServer(async (req, res) => {
         const cleanCandidates = x => (Array.isArray(x) ? x : []).slice(0, 16).map(c => ({
           n: String(c.n || '').trim().slice(0, 80),
           e: String(c.e || '').slice(0, 8),
-          p: /^[a-f0-9]{16}\.(jpg|png)$/.test(c.p || '') ? c.p : undefined
+          p: /^[a-f0-9]{16}\.(jpg|png|webp)$/.test(c.p || '') ? c.p : undefined
         })).filter(c => c.n);
         const previous = S.cfg;
         const nextCfg = {
@@ -190,6 +193,8 @@ http.createServer(async (req, res) => {
           subtitle: String(b.subtitle || '').trim().slice(0, 140),
           kingTitle: String(b.kingTitle || '').trim().slice(0, 60) || 'KING GRAND PRIX',
           queenTitle: String(b.queenTitle || '').trim().slice(0, 60) || 'QUEEN GRAND PRIX',
+          raceTarget: Number.isFinite(Number(b.raceTarget)) ? Math.min(100000, Math.max(1, Math.round(Number(b.raceTarget)))) : Number(previous.raceTarget || 50),
+          logo: typeof b.logo === 'string' && /^[a-f0-9]{16}\.(jpg|png|webp)$/.test(b.logo) ? b.logo : (b.logo === '' ? '' : (previous.logo || '')),
           king: cleanCandidates(b.king),
           queen: cleanCandidates(b.queen)
         };
@@ -201,9 +206,9 @@ http.createServer(async (req, res) => {
         S.votes = [];
         S.round = (S.round || 0) + 1;
       } else if (action === 'photo') {
-        const match = /^data:image\/(jpeg|png);base64,([A-Za-z0-9+/=]+)$/.exec(b.data || '');
-        if (!match) return json(res, { error: 'bad photo' }, 400);
-        const ext = match[1] === 'png' ? 'png' : 'jpg';
+        const match = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(b.data || '');
+        if (!match) return json(res, { error: 'Format gambar mesti JPEG, PNG atau WebP.' }, 400);
+        const ext = match[1] === 'png' ? 'png' : (match[1] === 'webp' ? 'webp' : 'jpg');
         const id = crypto.randomBytes(8).toString('hex') + '.' + ext;
         fs.writeFileSync(path.join(UP, id), Buffer.from(match[2], 'base64'));
         return json(res, { p: id });
@@ -216,7 +221,8 @@ http.createServer(async (req, res) => {
     }
   }
 
-  if (/^\/uploads\/[a-f0-9]{16}\.(jpg|png)$/.test(p)) return sendFile(res, path.join(UP, path.basename(p)));
+  if (/^\/uploads\/[a-f0-9]{16}\.(jpg|png|webp)$/.test(p)) return sendFile(res, path.join(UP, path.basename(p)));
+  if (p === '/logo.webp') return sendFile(res, path.join(PUB, 'logo.webp'));
   if (/^\/audio\/[a-z0-9-]+\.wav$/.test(p)) return sendFile(res, path.join(PUB, p));
 
   const routes = {

@@ -12,13 +12,16 @@
   <canvas id="fireworks-canvas"></canvas>
   <canvas id="confetti-canvas"></canvas>
   <div id="winner-root"></div>
+
   <main class="projector-wrap">
     <header class="projector-header">
       <div class="projector-title-block">
-        <p class="screen-kicker">ESM • ANNUAL DINNER</p>
-        <h1 id="event-title">ESM ANNUAL DINNER 2026</h1>
-        <p id="event-subtitle" class="screen-subtitle">ROCK AND ROLL(S) • LIVE VOTING</p>
-        <div id="race-status" class="projector-status">🟢 LIVE VOTING</div>
+        <img id="brand-logo" class="brand-logo" src="/logo.webp" alt="Easteel logo">
+        <div class="projector-event-copy">
+          <h1 id="event-title">ESM ANNUAL DINNER 2026</h1>
+          <p id="event-subtitle" class="screen-subtitle">ROCK AND ROLL(S) • LIVE VOTING</p>
+          <div id="race-status" class="projector-status">🟢 LIVE VOTING</div>
+        </div>
       </div>
       <div class="projector-qr-block">
         <div id="qr"></div>
@@ -26,21 +29,106 @@
         <span id="vote-url"></span>
       </div>
     </header>
+
     <section class="race-board" id="race-board"></section>
+
     <footer class="projector-footer">
-      <span>🏁 ONE BALLOT = ONE KING + ONE QUEEN • YOU MAY VOTE AGAIN<br><small class="audio-credit">Harley engine recording: Daniel Simion / SoundBible (CC BY 3.0)</small></span>
+      <span class="race-footer-copy">🏁 ONE BALLOT = ONE KING + ONE QUEEN • YOU MAY VOTE AGAIN<br>
+        <small id="finish-target-label" class="audio-credit">GARISAN PENAMAT: 50 UNDI BAGI SETIAP CALON</small>
+      </span>
       <div class="audio-controls">
-        <button class="audio-button" id="musicBtn">🎵 PLAY SLOW ROCK</button>
+        <span id="audio-status" class="audio-status">AUDIO OFF</span>
+        <button class="audio-button audio-primary" id="startAudioBtn">▶ START ENGINE + SLOW ROCK</button>
         <button class="audio-button" id="engineBtn">🏍️ TEST ENGINE</button>
       </div>
     </footer>
   </main>
+
+  <button id="openControlPanel" class="screen-control-tab" type="button">⚙ EDIT &amp; CONTROL</button>
+  <aside id="controlPanel" class="screen-control-panel" aria-hidden="true">
+    <div class="side-panel-head">
+      <div>
+        <p class="side-panel-kicker">ESM LIVE VOTING</p>
+        <h2>CONTROL CENTRE</h2>
+      </div>
+      <button id="closeControlPanel" class="side-panel-close" type="button" aria-label="Tutup panel">✕</button>
+    </div>
+
+    <div id="controlLogin" class="side-login">
+      <p>Masukkan password Admin untuk edit paparan, calon, statistik dan kawalan undian.</p>
+      <label>Password Admin<input id="panelPassword" type="password" autocomplete="current-password" placeholder="Masukkan password"></label>
+      <button id="unlockControl" class="side-primary-button" type="button">🔓 BUKA PANEL</button>
+      <p id="loginError" class="side-error" aria-live="polite"></p>
+    </div>
+
+    <div id="controlContent" hidden>
+      <section class="side-section">
+        <div class="side-section-title"><h3>📊 LIVE STATISTICS</h3><button id="refreshStats" class="side-mini-button" type="button">↻</button></div>
+        <div class="side-stats-grid">
+          <div class="side-stat"><span>Jumlah borang</span><strong id="sideTotal">0</strong></div>
+          <div class="side-stat"><span>Undi King</span><strong id="sideKingTotal">0</strong></div>
+          <div class="side-stat"><span>Undi Queen</span><strong id="sideQueenTotal">0</strong></div>
+          <div class="side-stat"><span>Browser unik*</span><strong id="sideDevices">0</strong></div>
+        </div>
+        <p class="side-hint">*Anggaran browser unik, bukan pengesahan identiti tetamu.</p>
+        <div id="sideBreakdown" class="side-breakdown"></div>
+      </section>
+
+      <section class="side-section">
+        <h3>🎸 EVENT &amp; RACE SETTINGS</h3>
+        <label>Tajuk majlis<input id="sideEventTitle" maxlength="100" type="text"></label>
+        <label>Subtajuk / tema<input id="sideEventSubtitle" maxlength="140" type="text"></label>
+        <label>Nama litar King<input id="sideKingTitle" maxlength="60" type="text"></label>
+        <label>Nama litar Queen<input id="sideQueenTitle" maxlength="60" type="text"></label>
+        <label>Jumlah undi untuk sampai ke garisan penamat<input id="sideRaceTarget" type="number" min="1" max="100000" step="1"></label>
+        <p class="side-hint">Contoh: tetapkan 50. Setiap calon perlu mendapat 50 undi untuk sampai sendiri ke garisan penamat. Apabila undian ditutup, calon pemenang akan dipacu ke garisan penamat.</p>
+      </section>
+
+      <section class="side-section">
+        <h3>🏢 LOGO ESM</h3>
+        <div class="side-logo-row"><img id="sideLogoPreview" src="/logo.webp" alt="Logo majlis"><div><label class="side-upload-button">PILIH LOGO<input id="sideLogoFile" type="file" accept="image/png,image/jpeg,image/webp"></label><button id="clearLogo" class="side-mini-button" type="button">Guna logo asal</button></div></div>
+        <p class="side-hint">Logo boleh ditukar bila-bila masa. PNG/WebP lutsinar disokong.</p>
+      </section>
+
+      <section class="side-section">
+        <div class="side-section-title"><h3>👑 CALON KING</h3><button id="addSideKing" class="side-mini-button" type="button">＋ Tambah</button></div>
+        <div id="sideKingCandidates" class="side-candidate-list"></div>
+      </section>
+
+      <section class="side-section">
+        <div class="side-section-title"><h3>👑 CALON QUEEN</h3><button id="addSideQueen" class="side-mini-button" type="button">＋ Tambah</button></div>
+        <div id="sideQueenCandidates" class="side-candidate-list"></div>
+      </section>
+
+      <section class="side-section">
+        <h3>🎛️ AUDIO &amp; UNDIAN</h3>
+        <div class="side-audio-actions">
+          <button id="panelStartAudio" class="side-primary-button" type="button">▶ START ENGINE + SLOW ROCK</button>
+          <button id="panelStopAudio" class="side-mini-button" type="button">Ⅱ STOP AUDIO</button>
+          <label class="side-volume-label">Volume enjin <span id="engineVolLabel">32%</span><input id="engineVolume" type="range" min="0" max="100" step="1" value="32"></label>
+          <label class="side-volume-label">Volume slow rock <span id="musicVolLabel">22%</span><input id="musicVolume" type="range" min="0" max="100" step="1" value="22"></label>
+        </div>
+        <div class="side-control-actions">
+          <button id="saveSideSettings" class="side-primary-button" type="button">💾 SIMPAN SEMUA PERUBAHAN</button>
+          <button id="toggleSideVoting" class="side-close-voting" type="button">Tutup Undian &amp; Umumkan Pemenang</button>
+          <button id="resetSideVotes" class="side-danger-button" type="button">🗑 RESET UNDIAN</button>
+        </div>
+        <p id="sideSaveStatus" class="side-hint" aria-live="polite">Perubahan belum disimpan.</p>
+      </section>
+      <p class="side-panel-footnote">ESM LIVE VOTING • PANEL AJK SAHAJA</p>
+    </div>
+  </aside>
+
   <audio id="bgm" src="/audio/slow-rock-loop.wav" preload="auto" loop></audio>
+  <audio id="engineLoop" src="/audio/vtwin-engine-loop.wav" preload="auto" loop></audio>
+
 <script>
 const $ = s => document.querySelector(s);
 const make = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
-let cfgKey = '', lanes = {}, previous = null, confettiFrame = 0, fireworksFrame = 0, musicOn = false;
-let audioUnlocked = false, celebrationVisible = false;
+let cfgKey = '', lanes = {}, previous = null, confettiFrame = 0, fireworksFrame = 0;
+let audioUnlocked = false, musicOn = false, engineOn = false, celebrationVisible = false;
+let revealTimer = null, revealRound = null, adminPass = sessionStorage.getItem('esmAdminPass') || '';
+let adminData = null, draft = null, adminPoll = null;
 
 function avatar(c) {
   const box = make('div', 'race-avatar');
@@ -58,12 +146,16 @@ async function makeQR() {
   } catch (_) {}
   $('#vote-url').textContent = voteUrl;
   const target = $('#qr'); target.textContent = '';
-  if (window.QRCode) new QRCode(target, { text: voteUrl, width: 136, height: 136, correctLevel: QRCode.CorrectLevel.M });
+  if (window.QRCode) new QRCode(target, { text: voteUrl, width: 204, height: 204, correctLevel: QRCode.CorrectLevel.M });
   else target.textContent = 'QR unavailable';
 }
+function logoUrl(cfg) { return cfg.logo ? '/uploads/' + cfg.logo : '/logo.webp'; }
 function buildScreen(cfg) {
   $('#event-title').textContent = cfg.title || 'ESM ANNUAL DINNER';
   $('#event-subtitle').textContent = cfg.subtitle || 'ROCK AND ROLL(S) • LIVE VOTING';
+  $('#brand-logo').src = logoUrl(cfg);
+  $('#brand-logo').alt = 'Logo ' + (cfg.title || 'ESM');
+  $('#finish-target-label').textContent = 'GARISAN PENAMAT: ' + (cfg.raceTarget || 50) + ' UNDI BAGI SETIAP CALON';
   const board = $('#race-board'); board.textContent = ''; lanes = {};
   [['king', cfg.kingTitle || 'KING GRAND PRIX'], ['queen', cfg.queenTitle || 'QUEEN GRAND PRIX']].forEach(([key, title]) => {
     const circuit = make('section', 'race-circuit');
@@ -73,7 +165,7 @@ function buildScreen(cfg) {
     const road = make('div', 'asphalt-road');
     road.append(make('div', 'finish-line-gate'), make('span', 'finish-flag-tag', 'FINISH'));
     lanes[key] = [];
-    cfg[key].forEach((candidate, index) => {
+    (cfg[key] || []).forEach((candidate, index) => {
       const lane = make('div', 'lane');
       const info = make('div', 'grid-box');
       info.append(make('span', 'grid-number', String(index + 1).padStart(2, '0')));
@@ -84,23 +176,28 @@ function buildScreen(cfg) {
       const rig = HarleyKit.createRiderRig(candidate, 'normal');
       runner.append(crown, rig.el); track.append(runner);
       lane.append(info, track); road.append(lane);
-      lanes[key].push({ runner, crown, smokeBox: rig.smokeBox, candidate, lastProgress: 0 });
+      lanes[key].push({ runner, crown, track, smokeBox: rig.smokeBox, candidate, lastProgress: 0 });
     });
     circuit.append(road, make('div', 'kerb-strip'));
     board.append(circuit);
   });
   makeQR();
 }
+function placeRunner(record, progress) {
+  const maxLeft = Math.max(0, record.track.clientWidth - record.runner.offsetWidth - 10);
+  record.runner.style.left = (Math.max(0, Math.min(1, progress)) * maxLeft) + 'px';
+}
 function updateScreen(data) {
   const open = !!data.cfg.open;
   $('#race-status').textContent = open ? '🟢 LIVE VOTING • SCAN QR TO VOTE' : '🏁 VOTING CLOSED • WINNERS ANNOUNCED';
   $('#race-status').className = 'projector-status ' + (open ? 'status-open' : 'status-closed');
+  $('#finish-target-label').textContent = 'GARISAN PENAMAT: ' + (data.cfg.raceTarget || 50) + ' UNDI BAGI SETIAP CALON';
   ['king', 'queen'].forEach(key => {
     const positions = data.positions[key] || [];
     const leaders = data.leaders[key] || [];
     (lanes[key] || []).forEach((r, i) => {
       const progress = Math.max(0, Math.min(1, positions[i] || 0));
-      r.runner.style.left = `calc(${progress * 100}% - ${progress * 145}px)`;
+      placeRunner(r, progress);
       r.crown.style.display = leaders.includes(i) ? 'block' : 'none';
       if (progress > r.lastProgress) {
         r.runner.classList.remove('boost'); void r.runner.offsetWidth; r.runner.classList.add('boost');
@@ -110,15 +207,31 @@ function updateScreen(data) {
     });
   });
 }
+function moveWinnersToFinish(data) {
+  const winnerMap = {};
+  ['king', 'queen'].forEach(key => {
+    winnerMap[key] = data.leaders[key] || [];
+    winnerMap[key].forEach(index => {
+      const r = (lanes[key] || [])[index];
+      if (!r) return;
+      r.crown.style.display = 'block';
+      r.runner.classList.add('finish-sprint');
+      r.runner.classList.add('boost');
+      HarleyKit.emitSmoke(r.smokeBox, 18, true);
+      requestAnimationFrame(() => placeRunner(r, 1));
+    });
+  });
+  return winnerMap;
+}
 
 function startConfetti() {
   const canvas = $('#confetti-canvas'), ctx = canvas.getContext('2d');
   let w = canvas.width = window.innerWidth, h = canvas.height = window.innerHeight;
-  const colors = ['#ffcf4a', '#ff6b00', '#ef4444', '#22c55e', '#38bdf8', '#f472b6', '#ffffff'];
-  const pieces = Array.from({ length: 230 }, () => ({
-    x: Math.random() * w, y: Math.random() * h - h, width: 5 + Math.random() * 8, height: 4 + Math.random() * 7,
-    color: colors[Math.floor(Math.random() * colors.length)], vy: 2 + Math.random() * 4.5,
-    vx: (Math.random() - 0.5) * 2.4, rot: Math.random() * 360, spin: (Math.random() - 0.5) * 10
+  const colors = ['#ff1744', '#ff2d55', '#ff4569', '#ffcf4a', '#ffffff', '#9d1028'];
+  const pieces = Array.from({ length: 300 }, () => ({
+    x: Math.random() * w, y: Math.random() * h - h, width: 5 + Math.random() * 9, height: 4 + Math.random() * 8,
+    color: colors[Math.floor(Math.random() * colors.length)], vy: 2.4 + Math.random() * 5,
+    vx: (Math.random() - 0.5) * 2.8, rot: Math.random() * 360, spin: (Math.random() - 0.5) * 12
   }));
   function frame() {
     ctx.clearRect(0, 0, w, h);
@@ -136,28 +249,26 @@ function startConfetti() {
 function startFireworks() {
   const canvas = $('#fireworks-canvas'), ctx = canvas.getContext('2d');
   let w = canvas.width = window.innerWidth, h = canvas.height = window.innerHeight;
-  const particles = [];
-  let nextBurst = 0;
-  const palette = ['#ffcf4a', '#ff6b00', '#f43f5e', '#38bdf8', '#c084fc', '#ffffff'];
+  const particles = []; let nextBurst = 0;
+  const palette = ['#ff1744', '#ff315d', '#ffcf4a', '#ffffff', '#b3002d'];
   function burst(x, y) {
     const color = palette[Math.floor(Math.random() * palette.length)];
-    for (let i = 0; i < 70; i++) {
-      const a = Math.random() * Math.PI * 2, speed = 1.2 + Math.random() * 5.5;
-      particles.push({ x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, life: 65 + Math.random() * 35, max: 100, color, size: 1.5 + Math.random() * 2.8 });
+    for (let i = 0; i < 90; i++) {
+      const a = Math.random() * Math.PI * 2, speed = 1.5 + Math.random() * 6;
+      particles.push({ x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, life: 70 + Math.random() * 42, max: 112, color, size: 1.8 + Math.random() * 3.1 });
     }
   }
   function frame() {
     ctx.clearRect(0, 0, w, h);
     const now = performance.now();
-    if (now > nextBurst) { burst(w * (0.18 + Math.random() * 0.64), h * (0.1 + Math.random() * 0.45)); nextBurst = now + 520 + Math.random() * 650; }
+    if (now > nextBurst) { burst(w * (0.16 + Math.random() * 0.68), h * (0.08 + Math.random() * 0.47)); nextBurst = now + 430 + Math.random() * 560; }
     for (let i = particles.length - 1; i >= 0; i--) {
-      const p = particles[i]; p.x += p.vx; p.y += p.vy; p.vy += 0.035; p.vx *= 0.988; p.life--;
+      const p = particles[i]; p.x += p.vx; p.y += p.vy; p.vy += 0.038; p.vx *= 0.987; p.life--;
       ctx.globalAlpha = Math.max(0, p.life / p.max); ctx.fillStyle = p.color;
       ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill();
       if (p.life <= 0) particles.splice(i, 1);
     }
-    ctx.globalAlpha = 1;
-    fireworksFrame = requestAnimationFrame(frame);
+    ctx.globalAlpha = 1; fireworksFrame = requestAnimationFrame(frame);
   }
   cancelAnimationFrame(fireworksFrame); frame();
 }
@@ -178,10 +289,15 @@ function showWinner(data) {
   const winners = [];
   [['king', data.cfg.kingTitle || 'KING GRAND PRIX'], ['queen', data.cfg.queenTitle || 'QUEEN GRAND PRIX']].forEach(([key, label]) => {
     const indexes = data.leaders[key] || [];
-    if (!indexes.length) return;
     indexes.forEach(index => winners.push({ label, candidate: data.cfg[key][index] }));
   });
-  if (!winners.length) return;
+  if (!winners.length) {
+    const empty = make('div', 'winner-overlay');
+    const modal = make('div', 'winner-modal');
+    modal.append(make('p', 'winner-kicker', '🏁 FINAL RESULT'), make('h2', 'winner-title', 'TIADA UNDI DITERIMA'), make('p', 'winner-congrats', 'UNDIAN DITUTUP'));
+    const close = make('button', 'close-winner-button', 'Kembali ke skrin perlumbaan'); close.onclick = stopCelebration;
+    modal.append(close); empty.append(modal); root.append(empty); celebrationVisible = true; return;
+  }
   celebrationVisible = true;
   HarleyKit.playFireworks(); startFireworks(); startConfetti();
   const overlay = make('div', 'winner-overlay');
@@ -191,9 +307,15 @@ function showWinner(data) {
   winners.forEach(w => {
     const card = make('div', 'podium-card');
     card.append(make('div', 'podium-badge', w.label));
+    const portrait = make('div', 'winner-portrait');
+    if (w.candidate.p) {
+      const img = new Image(); img.src = '/uploads/' + w.candidate.p; img.alt = w.candidate.n; portrait.append(img);
+    } else {
+      portrait.append(make('span', 'winner-portrait-emoji', w.candidate.e || '👑'));
+    }
     const stage = make('div', 'winner-bike-stage');
     const rig = HarleyKit.createRiderRig(w.candidate, 'winner'); stage.append(rig.el);
-    card.append(stage, make('div', 'winner-name', w.candidate.n));
+    card.append(portrait, make('div', 'winner-name', w.candidate.n), stage);
     grid.append(card);
   });
   modal.append(grid, make('p', 'winner-congrats', 'TAHNIAH KEPADA PEMENANG!'));
@@ -201,30 +323,223 @@ function showWinner(data) {
   close.onclick = stopCelebration; modal.append(close); overlay.append(modal); root.append(overlay);
 }
 
-const bgm = $('#bgm'); bgm.volume = 0.22;
-$('#musicBtn').onclick = async () => {
+// Audio must be started by a real click because modern browsers block autoplay.
+const bgm = $('#bgm'), engineLoop = $('#engineLoop');
+bgm.volume = 0.22; engineLoop.volume = 0.32;
+function refreshAudioButtons() {
+  const allOn = musicOn && engineOn;
+  $('#startAudioBtn').textContent = allOn ? 'Ⅱ STOP ENGINE + SLOW ROCK' : '▶ START ENGINE + SLOW ROCK';
+  $('#panelStartAudio').textContent = allOn ? 'Ⅱ AUDIO SEDANG DIMAINKAN' : '▶ START ENGINE + SLOW ROCK';
+  $('#audio-status').textContent = allOn ? '🔊 ENGINE + SLOW ROCK ON' : (engineOn ? '🏍️ ENGINE ON' : (musicOn ? '🎵 SLOW ROCK ON' : 'AUDIO OFF'));
+  $('#audio-status').classList.toggle('audio-is-on', engineOn || musicOn);
+}
+async function startAllAudio() {
+  try {
+    HarleyKit.initAudio(); audioUnlocked = true;
+    const results = await Promise.allSettled([bgm.play(), engineLoop.play()]);
+    musicOn = !bgm.paused; engineOn = !engineLoop.paused;
+    refreshAudioButtons();
+    if (!musicOn || !engineOn) alert('Satu audio tidak dapat dimainkan. Cuba klik START AUDIO sekali lagi dan pastikan tab ini tidak disenyapkan.');
+  } catch (err) { alert('Audio disekat oleh browser. Klik sekali lagi untuk benarkan audio.'); }
+}
+function stopAllAudio() {
+  bgm.pause(); engineLoop.pause(); musicOn = false; engineOn = false; refreshAudioButtons();
+}
+$('#startAudioBtn').onclick = () => (musicOn && engineOn) ? stopAllAudio() : startAllAudio();
+$('#panelStartAudio').onclick = () => startAllAudio();
+$('#panelStopAudio').onclick = stopAllAudio;
+$('#engineVolume').oninput = () => { engineLoop.volume = Number($('#engineVolume').value) / 100; $('#engineVolLabel').textContent = $('#engineVolume').value + '%'; };
+$('#musicVolume').oninput = () => { bgm.volume = Number($('#musicVolume').value) / 100; $('#musicVolLabel').textContent = $('#musicVolume').value + '%'; };
+$('#engineBtn').onclick = async () => {
   HarleyKit.initAudio(); audioUnlocked = true;
-  if (!musicOn) {
-    try { await bgm.play(); musicOn = true; $('#musicBtn').textContent = '⏸ PAUSE SLOW ROCK'; }
-    catch (_) { alert('Audio tidak dapat dimainkan. Cuba klik sekali lagi atau semak sambungan internet.'); }
+  try { if (engineLoop.paused) { await engineLoop.play(); engineOn = true; } else { engineLoop.currentTime = 0; } refreshAudioButtons(); }
+  catch (_) { alert('Engine audio tidak dapat dimainkan. Cuba tekan START AUDIO dahulu.'); }
+};
+bgm.addEventListener('play', () => { musicOn = true; refreshAudioButtons(); });
+bgm.addEventListener('pause', () => { musicOn = false; refreshAudioButtons(); });
+engineLoop.addEventListener('play', () => { engineOn = true; refreshAudioButtons(); });
+engineLoop.addEventListener('pause', () => { engineOn = false; refreshAudioButtons(); });
+
+// Right-side AJK control panel (same screen; no need to navigate to /admin).
+const panel = $('#controlPanel');
+function openPanel() { document.body.classList.add('control-open'); panel.setAttribute('aria-hidden', 'false'); }
+function closePanel() { document.body.classList.remove('control-open'); panel.setAttribute('aria-hidden', 'true'); }
+$('#openControlPanel').onclick = async () => { openPanel(); if (!adminData) { if (adminPass) await unlockAdmin(adminPass); else $('#panelPassword').focus(); } };
+$('#closeControlPanel').onclick = closePanel;
+async function adminApi(path, method='GET', payload=null) {
+  const options = { method, headers: { 'x-pass': adminPass } };
+  if (payload !== null) { options.headers['Content-Type'] = 'application/json'; options.body = JSON.stringify(payload); }
+  const response = await fetch(path, options);
+  const data = await response.json().catch(() => ({}));
+  if (response.status === 401) throw new Error('PASSWORD');
+  if (!response.ok) throw new Error(data.error || 'Permintaan gagal.');
+  return data;
+}
+function showLoginError(message) { $('#loginError').textContent = message || ''; }
+async function unlockAdmin(passValue) {
+  adminPass = String(passValue || '').trim();
+  if (!adminPass) return showLoginError('Masukkan password Admin dahulu.');
+  try {
+    const data = await adminApi('/api/admin/state');
+    sessionStorage.setItem('esmAdminPass', adminPass);
+    adminData = data; draft = JSON.parse(JSON.stringify(data.cfg));
+    $('#controlLogin').hidden = true; $('#controlContent').hidden = false; showLoginError('');
+    fillSideInputs(); renderSideStats(data); renderSideCandidates('king'); renderSideCandidates('queen');
+    if (adminPoll) clearInterval(adminPoll);
+    adminPoll = setInterval(refreshSideStats, 2400);
+  } catch (err) {
+    if (err.message === 'PASSWORD') showLoginError('Password salah. Cuba semula.');
+    else showLoginError(err.message);
+  }
+}
+$('#unlockControl').onclick = () => unlockAdmin($('#panelPassword').value);
+$('#panelPassword').addEventListener('keydown', e => { if (e.key === 'Enter') unlockAdmin($('#panelPassword').value); });
+function fillSideInputs() {
+  $('#sideEventTitle').value = draft.title || '';
+  $('#sideEventSubtitle').value = draft.subtitle || '';
+  $('#sideKingTitle').value = draft.kingTitle || '';
+  $('#sideQueenTitle').value = draft.queenTitle || '';
+  $('#sideRaceTarget').value = draft.raceTarget || 50;
+  $('#sideLogoPreview').src = draft.logo ? '/uploads/' + draft.logo : '/logo.webp';
+}
+function renderSideStats(data) {
+  adminData = data;
+  $('#sideTotal').textContent = data.total;
+  $('#sideDevices').textContent = data.uniqueDevices;
+  $('#sideKingTotal').textContent = data.kingVotes;
+  $('#sideQueenTotal').textContent = data.queenVotes;
+  $('#toggleSideVoting').textContent = data.cfg.open ? '🏁 Tutup Undian & Umumkan Pemenang' : '▶ Buka Semula Undian';
+  const root = $('#sideBreakdown'); root.textContent = '';
+  [['KING', data.cfg.king, data.counts.king], ['QUEEN', data.cfg.queen, data.counts.queen]].forEach(([label, list, counts]) => {
+    const heading = make('p', 'side-breakdown-title', label);
+    root.append(heading);
+    list.forEach((candidate, i) => {
+      const row = make('div', 'side-result-row');
+      const top = make('div', 'side-result-top'); top.append(make('span', '', candidate.n), make('b', '', String(counts[i] || 0)));
+      const bar = make('div', 'side-result-bar'); const fill = make('span');
+      fill.style.width = (Math.min(100, (counts[i] || 0) / Math.max(1, ...counts) * 100)) + '%'; bar.append(fill);
+      row.append(top, bar); root.append(row);
+    });
+  });
+}
+async function refreshSideStats() {
+  if (!adminData) return;
+  try { renderSideStats(await adminApi('/api/admin/state')); }
+  catch (err) { if (err.message === 'PASSWORD') { sessionStorage.removeItem('esmAdminPass'); adminPass = ''; adminData = null; draft = null; $('#controlContent').hidden = true; $('#controlLogin').hidden = false; showLoginError('Sesi tamat. Masukkan password semula.'); } }
+}
+$('#refreshStats').onclick = refreshSideStats;
+function renderSideCandidates(key) {
+  const target = document.getElementById(key === 'king' ? 'sideKingCandidates' : 'sideQueenCandidates');
+  target.textContent = '';
+  draft[key].forEach((candidate, index) => {
+    const row = make('div', 'side-candidate-row');
+    const top = make('div', 'side-candidate-top');
+    const num = make('span', 'side-candidate-num', String(index + 1).padStart(2, '0'));
+    const preview = make('div', 'side-candidate-preview');
+    if (candidate.p) { const img = new Image(); img.src = '/uploads/' + candidate.p; img.alt = candidate.n; preview.append(img); }
+    else preview.textContent = candidate.e || '🏍️';
+    const fields = make('div', 'side-candidate-fields');
+    const name = make('input'); name.type = 'text'; name.maxLength = 80; name.placeholder = 'Nama penuh calon'; name.value = candidate.n || ''; name.oninput = () => { candidate.n = name.value; };
+    const emoji = make('input'); emoji.type = 'text'; emoji.maxLength = 8; emoji.placeholder = 'Emoji jika tiada gambar'; emoji.value = candidate.e || ''; emoji.oninput = () => { candidate.e = emoji.value; if (!candidate.p) preview.textContent = candidate.e || '🏍️'; };
+    fields.append(name, emoji);
+    const tools = make('div', 'side-candidate-tools');
+    const uploadLabel = make('label', 'side-upload-button', '📷 GAMBAR');
+    const file = make('input'); file.type = 'file'; file.accept = 'image/jpeg,image/png,image/webp'; file.hidden = true;
+    file.onchange = async () => {
+      const f = file.files && file.files[0]; if (!f) return;
+      try { const data = await imageToJpegData(f); const result = await adminApi('/api/admin/photo','POST',{data}); candidate.p = result.p; renderSideCandidates(key); }
+      catch (err) { alert('Gagal memuat naik gambar: ' + err.message); }
+    };
+    uploadLabel.append(file);
+    const remove = make('button', 'side-remove-button', '✕'); remove.type = 'button'; remove.title = 'Buang calon';
+    remove.onclick = () => { if (draft[key].length <= 1) return alert('Sekurang-kurangnya seorang calon diperlukan.'); draft[key].splice(index, 1); renderSideCandidates(key); };
+    tools.append(uploadLabel, remove); top.append(num, preview, fields, tools); row.append(top); target.append(row);
+  });
+}
+function imageToJpegData(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader(); reader.onerror = reject;
+    reader.onload = () => {
+      const img = new Image(); img.onerror = reject;
+      img.onload = () => {
+        const side = Math.min(img.width, img.height), sx = (img.width-side)/2, sy = (img.height-side)/2;
+        const canvas = document.createElement('canvas'); canvas.width = 480; canvas.height = 480;
+        canvas.getContext('2d').drawImage(img, sx, sy, side, side, 0, 0, 480, 480);
+        resolve(canvas.toDataURL('image/jpeg', 0.9));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+$('#addSideKing').onclick = () => { if (draft.king.length >= 16) return alert('Maksimum 16 calon King.'); draft.king.push({n:'',e:'🏍️'}); renderSideCandidates('king'); };
+$('#addSideQueen').onclick = () => { if (draft.queen.length >= 16) return alert('Maksimum 16 calon Queen.'); draft.queen.push({n:'',e:'👑'}); renderSideCandidates('queen'); };
+$('#sideLogoFile').onchange = async () => {
+  const file = $('#sideLogoFile').files && $('#sideLogoFile').files[0]; if (!file) return;
+  try {
+    const data = await new Promise((resolve,reject) => { const r = new FileReader(); r.onload=()=>resolve(r.result); r.onerror=reject; r.readAsDataURL(file); });
+    const result = await adminApi('/api/admin/photo','POST',{data}); draft.logo = result.p;
+    $('#sideLogoPreview').src = '/uploads/' + result.p; $('#sideSaveStatus').textContent = 'Logo dimuat naik. Tekan SIMPAN untuk paparkan pada screen.';
+  } catch (err) { alert('Gagal memuat naik logo: ' + err.message); }
+};
+$('#clearLogo').onclick = () => { draft.logo = ''; $('#sideLogoPreview').src = '/logo.webp'; };
+async function saveSideSettings() {
+  draft.title = $('#sideEventTitle').value.trim();
+  draft.subtitle = $('#sideEventSubtitle').value.trim();
+  draft.kingTitle = $('#sideKingTitle').value.trim();
+  draft.queenTitle = $('#sideQueenTitle').value.trim();
+  draft.raceTarget = Math.max(1, Math.min(100000, Math.round(Number($('#sideRaceTarget').value) || 50)));
+  if (!draft.title) return alert('Sila isi tajuk majlis.');
+  if (draft.king.some(c => !String(c.n || '').trim()) || draft.queen.some(c => !String(c.n || '').trim())) return alert('Pastikan semua calon mempunyai nama penuh.');
+  try {
+    await adminApi('/api/admin/cfg','POST',draft);
+    $('#sideSaveStatus').textContent = '✅ Tetapan berjaya disimpan dan screen akan dikemas kini.';
+    await refreshSideStats();
+  } catch (err) { $('#sideSaveStatus').textContent = 'Tidak berjaya simpan: ' + err.message; }
+}
+$('#saveSideSettings').onclick = saveSideSettings;
+$('#toggleSideVoting').onclick = async () => {
+  if (!adminData) return;
+  if (adminData.cfg.open) {
+    if (!confirm('Tutup undian sekarang? Motor pemenang akan berlumba ke garisan penamat dan keputusan akan dipaparkan.')) return;
+    try { await adminApi('/api/admin/open','POST',{open:false}); await refreshSideStats(); setTimeout(closePanel, 350); }
+    catch (err) { alert(err.message); }
   } else {
-    bgm.pause(); musicOn = false; $('#musicBtn').textContent = '🎵 PLAY SLOW ROCK';
+    if (!confirm('Buka semula undian? Paparan pemenang akan disembunyikan.')) return;
+    try { await adminApi('/api/admin/open','POST',{open:true}); stopCelebration(); await refreshSideStats(); }
+    catch (err) { alert(err.message); }
   }
 };
-$('#engineBtn').onclick = () => { HarleyKit.initAudio(); audioUnlocked = true; HarleyKit.playBroomBroom(0.95); };
+$('#resetSideVotes').onclick = async () => {
+  if (!confirm('Padam semua undian dalam pusingan ini? Tindakan ini tidak boleh dibatalkan.')) return;
+  try { await adminApi('/api/admin/reset','POST',{}); stopCelebration(); await refreshSideStats(); $('#sideSaveStatus').textContent = '✅ Undian telah direset. Tetamu boleh mengundi semula.'; }
+  catch (err) { alert(err.message); }
+};
 
 const events = new EventSource('/api/events');
 events.onmessage = event => {
   const data = JSON.parse(event.data);
   const key = JSON.stringify({ ...data.cfg, round: data.round });
   if (key !== cfgKey) { cfgKey = key; buildScreen(data.cfg); }
-  if (previous && data.lastVoteAt && data.lastVoteAt !== previous.lastVoteAt && audioUnlocked) HarleyKit.playBroomBroom(0.62);
   updateScreen(data);
-  if (previous && previous.cfg.open && !data.cfg.open) showWinner(data);
-  else if (!previous && !data.cfg.open) showWinner(data);
-  else if (data.cfg.open && celebrationVisible) stopCelebration();
+  if (previous && previous.cfg.open && !data.cfg.open) {
+    clearTimeout(revealTimer); revealRound = data.round;
+    document.body.classList.remove('control-open'); panel.setAttribute('aria-hidden','true');
+    moveWinnersToFinish(data);
+    revealTimer = setTimeout(() => { if (revealRound === data.round) showWinner(data); }, 3300);
+  } else if (!previous && !data.cfg.open) {
+    revealRound = data.round; moveWinnersToFinish(data);
+    revealTimer = setTimeout(() => { if (revealRound === data.round) showWinner(data); }, 3300);
+  } else if (data.cfg.open && celebrationVisible) {
+    clearTimeout(revealTimer); stopCelebration();
+  }
   previous = data;
 };
+window.addEventListener('resize', () => {
+  if (previous) updateScreen(previous);
+  resizeFx();
+});
+refreshAudioButtons();
 </script>
 </body>
 </html>

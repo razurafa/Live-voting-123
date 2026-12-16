@@ -744,3 +744,227 @@ button.s:hover, .row button:hover, .crow button:hover {
   .upload-button { font-size: .72rem; padding: 8px; }
 }
 .audio-credit { display: inline-block; margin-top: 4px; color: #728096; font-size: .69rem; letter-spacing: 0; }
+
+/* ================= ESM ROCK & ROLL / NEON RED PROJECTOR THEME ================= */
+:root {
+  --bg: #090609;
+  --card: #171017;
+  --card-2: #24111b;
+  --ink: #fff7fa;
+  --mute: #c5aeb7;
+  --accent: #ff1744;
+  --harley-orange: #ff1744;
+  --line: #5c152a;
+}
+.projector-body {
+  background:
+    radial-gradient(ellipse at 50% -12%, rgba(255,23,68,.22), transparent 50%),
+    radial-gradient(circle at 50% 100%, rgba(98,0,28,.19), transparent 48%),
+    #080609;
+}
+.projector-wrap { max-width: 1920px; padding: 16px 22px 12px; }
+.projector-header {
+  grid-template-columns: minmax(0,1fr) 244px;
+  gap: 22px;
+  padding: 13px 20px;
+  border: 1px solid rgba(255,23,68,.62);
+  background: linear-gradient(115deg, rgba(17,10,17,.98), rgba(35,7,19,.96));
+  box-shadow: 0 0 0 2px rgba(255,23,68,.10), 0 0 28px rgba(255,23,68,.16), 0 14px 35px rgba(0,0,0,.55);
+}
+.projector-title-block { display:flex; align-items:center; gap:22px; min-width:0; }
+.brand-logo {
+  width: clamp(142px, 14vw, 218px);
+  max-height: 105px;
+  object-fit: contain;
+  flex: 0 0 auto;
+  filter: drop-shadow(0 0 9px rgba(255,255,255,.09));
+}
+.projector-event-copy { min-width:0; }
+.projector-title-block h1 {
+  font-size: clamp(1.8rem, 3.25vw, 3.55rem);
+  text-shadow: 0 0 15px rgba(255,23,68,.30);
+  background: linear-gradient(90deg,#fff,#ff9db0 48%,#ff1744 100%);
+  -webkit-background-clip:text;
+  -webkit-text-fill-color:transparent;
+}
+.screen-kicker { color:#ff6686; }
+.screen-subtitle { color:#f4dbe2; margin-top:7px; }
+.projector-status { border-color:#ff315d; color:#ffd6df; background:rgba(255,23,68,.13); }
+.projector-status.status-closed { border-color:#ff1744; color:#fff; background:rgba(255,23,68,.24); box-shadow:0 0 15px rgba(255,23,68,.23); }
+.projector-qr-block { gap:6px; }
+#qr {
+  width:224px; min-height:224px; padding:9px;
+  border:3px solid #fff;
+  border-radius:13px;
+  box-shadow:0 0 0 3px rgba(255,23,68,.65), 0 0 28px rgba(255,23,68,.35);
+}
+#qr img, #qr canvas { width:204px !important; height:204px !important; }
+.projector-qr-block strong { color:#ff5878; font-size:1.05rem; text-shadow:0 0 10px rgba(255,23,68,.35); }
+#vote-url { max-width:240px; font-size:.68rem; }
+.race-board { gap:15px; margin-top:15px; }
+.race-board .race-circuit {
+  background: radial-gradient(circle at 50% 0%, rgba(255,23,68,.19), transparent 52%), linear-gradient(180deg,#260d19 0%,#160b12 65%,#0d080d 100%);
+  border:2px solid #ff1744;
+  box-shadow:0 0 0 2px rgba(255,23,68,.12), 0 0 24px rgba(255,23,68,.18), 0 14px 35px rgba(0,0,0,.58);
+}
+.race-board .circuit-header {
+  background:linear-gradient(90deg,rgba(75,5,27,.96),rgba(22,11,18,.96));
+  border:1px solid rgba(255,65,105,.6);
+  box-shadow:inset 0 0 18px rgba(255,23,68,.09);
+}
+.race-board .circuit-header h2 { color:#fff; text-shadow:0 0 12px rgba(255,23,68,.48); }
+.circuit-live { color:#ff7993; }
+.race-board .asphalt-road {
+  background-color:#19171d;
+  background-image:radial-gradient(rgba(255,255,255,.045) 1px,transparent 0),radial-gradient(rgba(255,23,68,.10) 1px,transparent 0);
+}
+.race-board .grid-box { background:rgba(12,8,13,.92); border:1px solid rgba(255,55,95,.52); border-right:4px solid #ff1744; box-shadow:0 0 12px rgba(255,23,68,.10); }
+.grid-number { background:linear-gradient(135deg,#ff5476,#ff1744); color:#fff; box-shadow:0 0 12px rgba(255,23,68,.4); }
+.race-board .runner { transition:left 1.05s cubic-bezier(.22,1,.36,1); }
+.race-board .runner.finish-sprint { transition:left 3.1s cubic-bezier(.12,.82,.18,1); z-index:16; }
+.race-board .finish-line-gate { border-color:#ff1744; box-shadow:0 0 20px rgba(255,23,68,.58); }
+.race-board .finish-flag-tag { background:#ff1744; box-shadow:0 0 10px rgba(255,23,68,.45); }
+.race-board .kerb-strip { box-shadow:0 0 12px rgba(255,23,68,.18); }
+.race-footer-copy { color:#f4dce3; }
+.audio-controls { align-items:center; }
+.audio-status { color:#9e7d88; font-size:.72rem; font-weight:900; letter-spacing:.08em; }
+.audio-status.audio-is-on { color:#ff6d8b; text-shadow:0 0 10px rgba(255,23,68,.4); }
+.audio-button { border:1px solid #7b1b39; background:#1b0d15; color:#ffeaf0; }
+.audio-button:hover { border-color:#ff1744; color:#ff7895; box-shadow:0 0 12px rgba(255,23,68,.2); }
+.audio-button.audio-primary { background:linear-gradient(135deg,#ff5578,#d90036); color:#fff; border:0; box-shadow:0 0 14px rgba(255,23,68,.3); }
+#fireworks-canvas { z-index:999; }
+#confetti-canvas { z-index:1001; }
+.winner-overlay { z-index:1000; background:rgba(5,3,7,.91); backdrop-filter:blur(10px); }
+.winner-modal {
+  width:min(95vw,1420px); max-width:1420px; max-height:94vh; overflow:auto;
+  border:2px solid #ff1744; box-shadow:0 0 0 3px rgba(255,23,68,.12),0 0 42px rgba(255,23,68,.34),0 25px 75px rgba(0,0,0,.75);
+  background:radial-gradient(ellipse at top,rgba(255,23,68,.20),transparent 55%),linear-gradient(145deg,#1a0b13,#09070b);
+}
+.winner-kicker { color:#ff7995; }
+.winner-title { color:#fff; text-shadow:0 0 18px rgba(255,23,68,.54); }
+.podium-card { border:1px solid rgba(255,23,68,.54); background:linear-gradient(145deg,rgba(59,9,27,.96),rgba(15,8,14,.98)); box-shadow:0 0 22px rgba(255,23,68,.12); }
+.podium-badge { background:linear-gradient(135deg,#ff5476,#c90035); color:#fff; }
+.winner-portrait { width:min(25vw,290px); height:min(25vw,290px); min-width:190px; min-height:190px; margin:8px auto 12px; border:4px solid #ff315d; border-radius:22px; overflow:hidden; display:grid; place-items:center; background:#120911; box-shadow:0 0 0 4px rgba(255,23,68,.15),0 0 30px rgba(255,23,68,.35); }
+.winner-portrait img { width:100%; height:100%; object-fit:cover; }
+.winner-portrait-emoji { font-size:clamp(6rem,13vw,10rem); }
+.winner-name { color:#fff; font-size:clamp(1.8rem,3.4vw,3.15rem); text-shadow:0 0 14px rgba(255,23,68,.42); }
+.winner-bike-stage { height:120px; }
+.winner-bike-stage .harley-rig { max-width:260px; margin:0 auto; }
+.winner-congrats { color:#ff6686; }
+.close-winner-button { background:linear-gradient(135deg,#ff5578,#d90036); color:#fff; }
+
+/* Right-side edit and control panel on the projector page */
+.screen-control-tab {
+  position:fixed; z-index:1101; right:0; top:46%;
+  border:1px solid #ff5476; border-right:0; border-radius:13px 0 0 13px;
+  padding:17px 13px; background:linear-gradient(160deg,#ff5275,#b90031); color:#fff;
+  font-weight:1000; letter-spacing:.06em; cursor:pointer; writing-mode:vertical-rl;
+  box-shadow:0 0 22px rgba(255,23,68,.36); transform:translateX(0); transition:opacity .2s,transform .25s;
+}
+body.control-open .screen-control-tab { opacity:0; pointer-events:none; transform:translateX(25px); }
+.screen-control-panel {
+  position:fixed; z-index:1102; top:12px; right:12px; bottom:12px;
+  width:min(440px,calc(100vw - 24px)); overflow-y:auto; overscroll-behavior:contain;
+  padding:17px; border:1px solid rgba(255,65,105,.72); border-radius:18px;
+  color:#fff4f7; background:rgba(14,7,13,.97); backdrop-filter:blur(16px);
+  box-shadow:0 0 0 2px rgba(255,23,68,.13),0 0 42px rgba(255,23,68,.25),0 20px 70px rgba(0,0,0,.75);
+  transform:translateX(calc(100% + 30px)); transition:transform .28s ease;
+}
+body.control-open .screen-control-panel { transform:translateX(0); }
+.side-panel-head { display:flex; align-items:center; justify-content:space-between; gap:12px; padding-bottom:13px; border-bottom:1px solid rgba(255,23,68,.45); }
+.side-panel-kicker { margin:0 0 3px; color:#ff7793; font-size:.68rem; font-weight:1000; letter-spacing:.2em; }
+.side-panel-head h2 { margin:0; color:#fff; font-size:1.22rem; letter-spacing:.08em; }
+.side-panel-close { border:1px solid #8d2441; border-radius:10px; background:#260d18; color:white; padding:9px 12px; cursor:pointer; }
+.side-login { padding:18px 3px; }
+.side-login p { color:#c6aab4; line-height:1.5; font-size:.87rem; }
+.side-login label,.screen-control-panel label { display:flex; flex-direction:column; gap:6px; color:#e5c8d1; font-size:.82rem; font-weight:750; margin:9px 0; }
+.screen-control-panel input:not([type=file]) { min-width:0; width:100%; padding:10px 11px; border:1px solid #643046; border-radius:9px; background:#100910; color:#fff; font:inherit; outline:none; }
+.screen-control-panel input:focus { border-color:#ff315d; box-shadow:0 0 0 2px rgba(255,23,68,.16); }
+.side-primary-button,.side-mini-button,.side-danger-button,.side-close-voting,.side-upload-button,.side-remove-button {
+  display:inline-flex; align-items:center; justify-content:center; gap:6px; border:1px solid #8c2443;
+  border-radius:9px; padding:9px 11px; background:#2a0d19; color:#ffeef2; font:inherit; font-size:.78rem; font-weight:900; cursor:pointer;
+}
+.side-primary-button { width:100%; background:linear-gradient(130deg,#ff5578,#cf0038); border:0; color:#fff; box-shadow:0 0 13px rgba(255,23,68,.2); }
+.side-mini-button { padding:7px 9px; }
+.side-danger-button { width:100%; background:#39101e; border-color:#b32146; color:#ffb3c3; }
+.side-close-voting { width:100%; background:#5a1027; color:#fff; border-color:#ff315d; }
+.side-error { min-height:1em; color:#ff8ba3 !important; }
+.side-section { padding:14px 0; border-bottom:1px solid rgba(255,23,68,.24); }
+.side-section h3 { margin:0 0 11px; color:#ff7793; font-size:.84rem; letter-spacing:.08em; }
+.side-section-title { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.side-stats-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.side-stat { padding:10px; border:1px solid #4e1b30; border-radius:10px; background:linear-gradient(145deg,#24101a,#140b12); }
+.side-stat span { display:block; color:#c6aab4; font-size:.7rem; }
+.side-stat strong { display:block; color:#ff6888; font-size:1.55rem; margin-top:2px; }
+.side-hint { color:#a88b96; font-size:.71rem; line-height:1.45; margin:7px 0 0; }
+.side-breakdown { margin-top:10px; }
+.side-breakdown-title { color:#fff; font-size:.72rem; font-weight:1000; letter-spacing:.1em; margin:12px 0 5px; }
+.side-result-row { margin:7px 0; }
+.side-result-top { display:flex; justify-content:space-between; gap:10px; color:#e9d4da; font-size:.73rem; }
+.side-result-top span { overflow-wrap:anywhere; }
+.side-result-top b { color:#ff6686; }
+.side-result-bar { height:6px; background:#351321; border-radius:99px; overflow:hidden; margin-top:4px; }
+.side-result-bar span { display:block; height:100%; background:linear-gradient(90deg,#ff7896,#e6003d); border-radius:inherit; }
+.side-logo-row { display:flex; align-items:center; gap:14px; }
+.side-logo-row img { width:142px; height:68px; object-fit:contain; padding:5px; border:1px solid #61213a; border-radius:9px; background:#100910; }
+.side-logo-row>div { display:grid; gap:8px; }
+.side-upload-button { cursor:pointer; }
+.side-upload-button input[type=file] { display:none; }
+.side-candidate-list { display:grid; gap:8px; }
+.side-candidate-row { padding:8px; border:1px solid #4f1d31; border-radius:11px; background:#160b12; }
+.side-candidate-top { display:grid; grid-template-columns:28px 48px minmax(0,1fr); gap:7px; align-items:center; }
+.side-candidate-num { display:grid; place-items:center; width:27px; height:27px; border-radius:7px; color:white; background:#b70b39; font-size:.74rem; font-weight:1000; }
+.side-candidate-preview { width:46px; height:46px; overflow:hidden; display:grid; place-items:center; border:2px solid #ff315d; border-radius:9px; background:#24101a; font-size:1.45rem; }
+.side-candidate-preview img { width:100%; height:100%; object-fit:cover; }
+.side-candidate-fields { display:grid; gap:5px; min-width:0; }
+.side-candidate-fields input { padding:7px 8px !important; font-size:.76rem !important; }
+.side-candidate-tools { grid-column:2 / 4; display:flex; justify-content:flex-end; gap:7px; }
+.side-candidate-tools .side-upload-button { padding:6px 8px; font-size:.68rem; }
+.side-remove-button { padding:6px 9px; color:#ff9caf; }
+.side-audio-actions,.side-control-actions { display:grid; gap:8px; margin-top:8px; }
+.side-panel-footnote { margin:16px 0 4px; color:#835e6c; text-align:center; font-size:.65rem; letter-spacing:.15em; }
+
+@media (max-width:1050px) {
+  .projector-wrap { padding:12px; }
+  .projector-header { grid-template-columns:minmax(0,1fr) 204px; }
+  #qr { width:190px; min-height:190px; }
+  #qr img,#qr canvas { width:172px !important; height:172px !important; }
+  .race-board .lane { height:100px; }
+  .race-board .grid-box { width:125px; }
+  .race-board .runner { width:125px; }
+}
+@media (max-width:700px) {
+  .projector-wrap { padding:9px; }
+  .projector-header { grid-template-columns:1fr; gap:12px; text-align:center; }
+  .projector-title-block { justify-content:center; gap:10px; flex-direction:column; }
+  .brand-logo { width:160px; max-height:75px; }
+  .projector-title-block h1 { text-align:center; }
+  .screen-subtitle { text-align:center; }
+  .projector-qr-block { order:0; }
+  #qr { width:184px; min-height:184px; }
+  #qr img,#qr canvas { width:166px !important; height:166px !important; }
+  .race-board { grid-template-columns:1fr; }
+  .race-board .lane { height:92px; }
+  .race-board .grid-box { width:108px; }
+  .race-board .runner { width:110px; height:84px; }
+  .race-board .harley-svg { height:84px; }
+  .projector-footer { flex-direction:column; text-align:center; }
+  .audio-controls { justify-content:center; }
+}
+.brand-logo { background:#f4f4f4; border:1px solid rgba(255,255,255,.76); border-radius:9px; padding:7px 11px; }
+.side-logo-row img { background:#f4f4f4; }
+.race-board .lane { height:88px; }
+.race-board .runner { width:132px; height:82px; }
+.race-board .grid-box { min-height:58px; }
+@media (max-height:820px) and (min-width:701px) {
+  .projector-wrap { padding-top:9px; padding-bottom:7px; }
+  .projector-header { padding-top:8px; padding-bottom:8px; }
+  .brand-logo { max-height:88px; }
+  .race-board { margin-top:10px; }
+  .race-board .lane { height:82px; }
+  .race-board .runner { height:78px; }
+  .projector-footer { margin-top:7px; padding-top:4px; padding-bottom:4px; }
+}
+.side-volume-label { color:#e6c8d2 !important; font-size:.74rem !important; display:grid !important; grid-template-columns:1fr auto; align-items:center; gap:7px !important; }
+.side-volume-label span { color:#ff6d8b; font-weight:1000; }
+.side-volume-label input[type=range] { grid-column:1 / 3; width:100%; accent-color:#ff315d; }
