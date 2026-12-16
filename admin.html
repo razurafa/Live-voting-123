@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="utf-8">
+  <title>ESM Live Voting • Admin</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main class="admin-wrap">
+    <header class="admin-header">
+      <div>
+        <p class="guest-kicker">ESM • LIVE VOTING CONTROL</p>
+        <h1>ADMIN DASHBOARD</h1>
+        <p class="sub">Statistik undian hanya dipaparkan di halaman ini, bukan pada skrin projektor.</p>
+      </div>
+      <a class="link-button" href="/screen" target="_blank" rel="noopener">📺 Buka Skrin Projektor</a>
+    </header>
+
+    <section class="stats-grid" id="stats">
+      <div class="stat-card"><span>Jumlah Borang Undian</span><strong id="total">—</strong></div>
+      <div class="stat-card"><span>Browser Unik*</span><strong id="devices">—</strong></div>
+      <div class="stat-card"><span>Undian King</span><strong id="kingTotal">—</strong></div>
+      <div class="stat-card"><span>Undian Queen</span><strong id="queenTotal">—</strong></div>
+    </section>
+    <p class="admin-note">*Anggaran browser/peranti berdasarkan cookie anonim. Jika tetamu padam data browser atau guna browser lain, kiraan ini boleh bertambah. Setiap penghantaran borang tetap dikira sebagai satu undian.</p>
+
+    <section class="panel">
+      <div class="section-head"><h2>📊 Keputusan Live (Admin Sahaja)</h2><span id="liveStatus" class="status-pill">MEMUATKAN…</span></div>
+      <div class="result-grid">
+        <div class="result-card"><h3 id="kingResultTitle">KING GRAND PRIX</h3><div id="kingResults"></div></div>
+        <div class="result-card"><h3 id="queenResultTitle">QUEEN GRAND PRIX</h3><div id="queenResults"></div></div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>⚙️ Tetapan Acara & Nama Litar</h2>
+      <div class="form-grid">
+        <label>Tajuk utama pada projektor<input id="eventTitle" maxlength="100" type="text"></label>
+        <label>Subtajuk / tema<input id="eventSubtitle" maxlength="140" type="text"></label>
+        <label>Nama litar King<input id="kingTitle" maxlength="60" type="text" placeholder="KING GRAND PRIX"></label>
+        <label>Nama litar Queen<input id="queenTitle" maxlength="60" type="text" placeholder="QUEEN GRAND PRIX"></label>
+      </div>
+      <div class="candidate-edit-grid">
+        <div><div class="section-head"><h3>🏁 Calon King</h3><button class="small-button" id="addKing">＋ Tambah calon</button></div><div id="editKing"></div></div>
+        <div><div class="section-head"><h3>🏁 Calon Queen</h3><button class="small-button" id="addQueen">＋ Tambah calon</button></div><div id="editQueen"></div></div>
+      </div>
+      <div class="admin-actions">
+        <button class="primary-button" id="saveCfg">💾 Simpan Tetapan</button>
+      </div>
+    </section>
+
+    <section class="panel control-panel">
+      <h2>🎛️ Kawalan Majlis</h2>
+      <div class="admin-actions">
+        <button class="primary-button" id="toggleVoting">…</button>
+        <button class="danger-button" id="resetVotes">🗑️ Reset Semua Undi</button>
+        <button class="small-button" id="refreshNow">↻ Refresh Statistik</button>
+      </div>
+      <p class="admin-note">Apabila undian ditutup, skrin projektor akan memaparkan nama penuh pemenang bersama confetti dan efek fireworks. Pastikan halaman /screen dibuka pada komputer yang disambung ke projektor.</p>
+    </section>
+
+    <footer class="admin-footer">ESM Live Voting • Admin dashboard <span id="roundInfo"></span></footer>
+  </main>
+<script>
+const $ = s => document.querySelector(s);
+const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+let pass = sessionStorage.getItem('esmAdminPass') || '';
+let current = null, draft = null, pollHandle = null;
+
+async function api(path, method = 'GET', payload = null) {
+  const opts = { method, headers: { 'x-pass': pass } };
+  if (payload) { opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(payload); }
+  const response = await fetch(path, opts);
+  if (response.status === 401) throw new Error('PASSWORD');
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || 'Request failed');
+  return data;
+}
+function askPassword() {
+  const p = prompt('Masukkan password Admin ESM:');
+  if (!p) { document.body.innerHTML = '<main class="wrap"><section class="guest-message"><div class="guest-message-icon">🔐</div><h2>Admin login diperlukan</h2><p>Refresh halaman ini untuk cuba log masuk semula.</p></section></main>'; return false; }
+  pass = p; sessionStorage.setItem('esmAdminPass', pass); return true;
+}
+function escapeHtml(s) { return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+function renderStats(data) {
+  $('#total').textContent = data.total;
+  $('#devices').textContent = data.uniqueDevices;
+  $('#kingTotal').textContent = data.kingVotes;
+  $('#queenTotal').textContent = data.queenVotes;
+  $('#liveStatus').textContent = data.cfg.open ? '🟢 VOTING OPEN' : '🏁 VOTING CLOSED';
+  $('#liveStatus').className = 'status-pill ' + (data.cfg.open ? 'is-open' : 'is-closed');
+  $('#kingResultTitle').textContent = data.cfg.kingTitle || 'KING GRAND PRIX';
+  $('#queenResultTitle').textContent = data.cfg.queenTitle || 'QUEEN GRAND PRIX';
+  renderBreakdown('kingResults', data.cfg.king, data.counts.king);
+  renderBreakdown('queenResults', data.cfg.queen, data.counts.queen);
+  $('#toggleVoting').textContent = data.cfg.open ? '🏁 Tutup Undian & Umumkan Pemenang' : '▶️ Buka Semula Undian';
+  $('#roundInfo').textContent = ' • Pusingan ' + (data.round + 1);
+}
+function renderBreakdown(targetId, candidates, counts) {
+  const target = document.getElementById(targetId); target.textContent = '';
+  const max = Math.max(1, ...counts);
+  candidates.forEach((candidate, i) => {
+    const row = el('div', 'result-row');
+    const top = el('div', 'result-top');
+    top.append(el('strong', '', candidate.n), el('b', '', String(counts[i] || 0) + ' undi'));
+    const bar = el('div', 'result-bar'); const fill = el('span'); fill.style.width = ((counts[i] || 0) / max * 100) + '%'; bar.append(fill);
+    row.append(top, bar); target.append(row);
+  });
+}
+function updateDraftInputs() {
+  $('#eventTitle').value = draft.title || '';
+  $('#eventSubtitle').value = draft.subtitle || '';
+  $('#kingTitle').value = draft.kingTitle || '';
+  $('#queenTitle').value = draft.queenTitle || '';
+  renderCandidates('king'); renderCandidates('queen');
+}
+function renderCandidates(key) {
+  const target = document.getElementById(key === 'king' ? 'editKing' : 'editQueen');
+  target.textContent = '';
+  draft[key].forEach((candidate, index) => {
+    const row = el('div', 'candidate-edit-row');
+    const avatar = el('div', 'candidate-edit-avatar');
+    if (candidate.p) { const img = new Image(); img.src = '/uploads/' + candidate.p; img.alt = candidate.n; avatar.append(img); }
+    else avatar.textContent = candidate.e || '😎';
+    const fields = el('div', 'candidate-edit-fields');
+    const name = el('input'); name.type = 'text'; name.maxLength = 80; name.placeholder = 'Nama penuh calon'; name.value = candidate.n;
+    name.oninput = () => candidate.n = name.value;
+    const emoji = el('input'); emoji.type = 'text'; emoji.maxLength = 8; emoji.placeholder = 'Emoji'; emoji.value = candidate.e || '';
+    emoji.oninput = () => { candidate.e = emoji.value; avatar.textContent = candidate.e || '😎'; };
+    fields.append(name, emoji);
+    const photo = el('label', 'upload-button', '📷 Gambar');
+    const file = el('input'); file.type = 'file'; file.accept = 'image/jpeg,image/png'; file.hidden = true;
+    file.onchange = async () => {
+      const f = file.files && file.files[0]; if (!f) return;
+      try {
+        const data = await cropImageSquare(f);
+        const result = await api('/api/admin/photo', 'POST', { data });
+        candidate.p = result.p; renderCandidates(key);
+      } catch (err) { alert('Gagal upload gambar: ' + err.message); }
+    };
+    photo.append(file);
+    const remove = el('button', 'remove-button', '✕'); remove.type = 'button';
+    remove.onclick = () => { if (draft[key].length <= 1) return alert('Sekurang-kurangnya seorang calon diperlukan.'); draft[key].splice(index, 1); renderCandidates(key); };
+    row.append(avatar, fields, photo, remove); target.append(row);
+  });
+}
+function cropImageSquare(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = reject;
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = reject;
+      img.onload = () => {
+        const side = Math.min(img.width, img.height);
+        const sx = (img.width - side) / 2, sy = (img.height - side) / 2;
+        const canvas = document.createElement('canvas'); canvas.width = 480; canvas.height = 480;
+        canvas.getContext('2d').drawImage(img, sx, sy, side, side, 0, 0, 480, 480);
+        resolve(canvas.toDataURL('image/jpeg', 0.9));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+async function saveSettings() {
+  draft.title = $('#eventTitle').value.trim();
+  draft.subtitle = $('#eventSubtitle').value.trim();
+  draft.kingTitle = $('#kingTitle').value.trim();
+  draft.queenTitle = $('#queenTitle').value.trim();
+  if (!draft.title) return alert('Sila isi tajuk acara.');
+  if (draft.king.some(c => !c.n.trim()) || draft.queen.some(c => !c.n.trim())) return alert('Pastikan semua calon mempunyai nama.');
+  try { await api('/api/admin/cfg', 'POST', draft); current.cfg = structuredClone(draft); alert('Tetapan berjaya disimpan.'); await refresh(); }
+  catch (err) { alert('Tidak berjaya simpan: ' + err.message); }
+}
+async function refresh() {
+  try { const data = await api('/api/admin/state'); current = data; renderStats(data); }
+  catch (err) {
+    if (err.message === 'PASSWORD') { sessionStorage.removeItem('esmAdminPass'); pass = ''; if (askPassword()) await refresh(); }
+    else console.warn(err);
+  }
+}
+async function toggleVoting() {
+  if (!current) return;
+  if (current.cfg.open) {
+    const yes = confirm('Tutup undian sekarang dan umumkan pemenang pada skrin projektor?'); if (!yes) return;
+    try { await api('/api/admin/open', 'POST', { open: false }); await refresh(); }
+    catch (err) { alert(err.message); }
+  } else {
+    const yes = confirm('Buka semula undian? Pemenang terdahulu tidak akan dipaparkan semasa undian dibuka.'); if (!yes) return;
+    try { await api('/api/admin/open', 'POST', { open: true }); await refresh(); }
+    catch (err) { alert(err.message); }
+  }
+}
+async function resetVotes() {
+  if (!confirm('Padam semua undian dalam pusingan ini dan mula semula?')) return;
+  try { await api('/api/admin/reset', 'POST', {}); await refresh(); alert('Semua undian telah direset. Tetamu boleh mengundi semula termasuk dari browser yang sama.'); }
+  catch (err) { alert(err.message); }
+}
+$('#saveCfg').onclick = saveSettings;
+$('#toggleVoting').onclick = toggleVoting;
+$('#resetVotes').onclick = resetVotes;
+$('#refreshNow').onclick = refresh;
+$('#addKing').onclick = () => { if (draft.king.length >= 16) return alert('Maksimum 16 calon.'); draft.king.push({ n: '', e: '😎' }); renderCandidates('king'); };
+$('#addQueen').onclick = () => { if (draft.queen.length >= 16) return alert('Maksimum 16 calon.'); draft.queen.push({ n: '', e: '😎' }); renderCandidates('queen'); };
+
+async function init() {
+  if (!pass && !askPassword()) return;
+  try {
+    current = await api('/api/admin/state');
+    draft = JSON.parse(JSON.stringify(current.cfg)); updateDraftInputs(); renderStats(current);
+    pollHandle = setInterval(refresh, 2200);
+  } catch (err) {
+    if (err.message === 'PASSWORD') { sessionStorage.removeItem('esmAdminPass'); pass = ''; if (askPassword()) init(); }
+    else alert('Tidak dapat sambung ke server: ' + err.message);
+  }
+}
+init();
+</script>
+</body>
+</html>

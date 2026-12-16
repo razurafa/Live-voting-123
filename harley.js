@@ -1,121 +1,90 @@
-// harley.js - Harley-Davidson Cruiser SVG Generator & Web Audio "Broom-Broom" V-Twin Engine Synthesizer
+// ESM Live Voting sound + Harley-style rider graphics.
 window.HarleyKit = (function () {
   let audioCtx = null;
   let muted = false;
+  const engineUrl = 'https://soundbible.com/grab.php?id=2211&type=wav'; // Real Harley-Davidson recording, Daniel Simion, CC BY 3.0
+  const fallbackEngineUrl = 'https://sfxmint.com/dl/motorcycle-start-11.mp3'; // CC0 chopper/V-twin rev backup
+  let engineAudio = null;
+  let poolIndex = 0;
 
   function initAudio() {
-    if (!audioCtx) {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (AC) audioCtx = new AC();
-    }
-    if (audioCtx && audioCtx.state === 'suspended') {
-      audioCtx.resume().catch(() => {});
-    }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!audioCtx && AC) audioCtx = new AC();
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
     return audioCtx;
   }
 
-  // Synthesizes a realistic deep V-Twin Harley "Broom! Broooom!" engine rev
   function playBroomBroom(intensity = 1) {
     if (muted) return;
-    const ctx = initAudio();
-    if (!ctx) return;
-
-    const now = ctx.currentTime;
-
-    function triggerRev(startTime, duration, baseFreq, peakFreq, gainPeak) {
-      const osc1 = ctx.createOscillator();
-      const osc2 = ctx.createOscillator();
-      const sub = ctx.createOscillator();
-      const filter = ctx.createBiquadFilter();
-      const shaper = ctx.createWaveShaper();
-      const gain = ctx.createGain();
-
-      // V-Twin uneven firing rumble (sawtooth + triangle + sub octave)
-      osc1.type = 'sawtooth';
-      osc2.type = 'sawtooth';
-      sub.type = 'triangle';
-
-      osc1.frequency.setValueAtTime(baseFreq, startTime);
-      osc1.frequency.exponentialRampToValueAtTime(peakFreq, startTime + duration * 0.42);
-      osc1.frequency.exponentialRampToValueAtTime(baseFreq * 0.85, startTime + duration);
-
-      // Slight detune for authentic V-Twin throaty growl
-      osc2.frequency.setValueAtTime(baseFreq * 1.48, startTime);
-      osc2.frequency.exponentialRampToValueAtTime(peakFreq * 1.48, startTime + duration * 0.42);
-      osc2.frequency.exponentialRampToValueAtTime(baseFreq * 1.25, startTime + duration);
-
-      sub.frequency.setValueAtTime(baseFreq * 0.5, startTime);
-      sub.frequency.exponentialRampToValueAtTime(peakFreq * 0.5, startTime + duration * 0.42);
-      sub.frequency.exponentialRampToValueAtTime(baseFreq * 0.45, startTime + duration);
-
-      // Exhaust distortion curve
-      const curve = new Float32Array(256);
-      for (let i = 0; i < 256; i++) {
-        const x = (i * 2) / 256 - 1;
-        curve[i] = ((3 + 18) * x * 20 * (Math.PI / 180)) / (Math.PI + 18 * Math.abs(x));
-      }
-      shaper.curve = curve;
-
-      filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(220, startTime);
-      filter.frequency.exponentialRampToValueAtTime(750 * Math.min(1.4, intensity), startTime + duration * 0.4);
-      filter.frequency.exponentialRampToValueAtTime(180, startTime + duration);
-      filter.Q.value = 3.2;
-
-      gain.gain.setValueAtTime(0.001, startTime);
-      gain.gain.linearRampToValueAtTime(gainPeak, startTime + duration * 0.18);
-      gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
-
-      osc1.connect(shaper);
-      osc2.connect(shaper);
-      sub.connect(filter);
-      shaper.connect(filter);
-      filter.connect(gain);
-      gain.connect(ctx.destination);
-
-      osc1.start(startTime);
-      osc2.start(startTime);
-      sub.start(startTime);
-      osc1.stop(startTime + duration + 0.02);
-      osc2.stop(startTime + duration + 0.02);
-      sub.stop(startTime + duration + 0.02);
-    }
-
-    // "BROOM!" (short blip) followed by "BROOOOOM!" (heavy throttle)
-    triggerRev(now, 0.24, 46, 105, 0.24);
-    triggerRev(now + 0.22, 0.58, 52, 138, 0.34);
+    initAudio();
+    // Don't layer long engine recordings on top of one another during a burst of votes.
+    if (engineAudio && !engineAudio.paused) return;
+    const a = new Audio(engineUrl);
+    engineAudio = a;
+    a.preload = 'auto';
+    a.volume = Math.max(0.12, Math.min(1, 0.66 * intensity));
+    let triedFallback = false;
+    const fallback = () => {
+      if (triedFallback) return;
+      triedFallback = true;
+      a.src = fallbackEngineUrl;
+      a.load();
+      const retry = a.play();
+      if (retry && retry.catch) retry.catch(() => {});
+    };
+    a.onerror = fallback;
+    const playback = a.play();
+    if (playback && playback.catch) playback.catch(fallback);
   }
 
-  function playVictoryFanfare() {
+  // Original firework crackle/boom made with Web Audio; no external sound file required.
+  function playFireworks() {
     if (muted) return;
     const ctx = initAudio();
     if (!ctx) return;
-    playBroomBroom(1.35);
-    const now = ctx.currentTime + 0.35;
-    const notes = [261.63, 329.63, 392.00, 523.25, 659.25];
-    notes.forEach((freq, idx) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(freq, now + idx * 0.11);
-      gain.gain.setValueAtTime(0.001, now + idx * 0.11);
-      gain.gain.linearRampToValueAtTime(0.22, now + idx * 0.11 + 0.04);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.11 + 0.55);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(now + idx * 0.11);
-      osc.stop(now + idx * 0.11 + 0.6);
+    [0, 0.42, 0.95, 1.42, 2.05].forEach((delay, index) => {
+      const start = ctx.currentTime + delay;
+      const duration = 0.65 + (index % 2) * 0.22;
+      const length = Math.floor(ctx.sampleRate * duration);
+      const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < length; i++) {
+        const fade = Math.pow(1 - i / length, 1.8);
+        data[i] = (Math.random() * 2 - 1) * fade;
+      }
+      const noise = ctx.createBufferSource();
+      noise.buffer = buffer;
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'highpass'; hp.frequency.value = 1100 + index * 180;
+      const band = ctx.createBiquadFilter();
+      band.type = 'bandpass'; band.frequency.value = 2400 + index * 260; band.Q.value = 0.75;
+      const crackle = ctx.createGain();
+      crackle.gain.setValueAtTime(0.001, start);
+      crackle.gain.linearRampToValueAtTime(0.58, start + 0.025);
+      crackle.gain.exponentialRampToValueAtTime(0.001, start + duration);
+      noise.connect(hp); hp.connect(band); band.connect(crackle); crackle.connect(ctx.destination);
+      noise.start(start); noise.stop(start + duration);
+
+      const boom = ctx.createOscillator();
+      const boomGain = ctx.createGain();
+      boom.type = 'sine';
+      boom.frequency.setValueAtTime(85 - index * 4, start);
+      boom.frequency.exponentialRampToValueAtTime(34, start + 0.32);
+      boomGain.gain.setValueAtTime(0.001, start);
+      boomGain.gain.linearRampToValueAtTime(0.26, start + 0.012);
+      boomGain.gain.exponentialRampToValueAtTime(0.001, start + 0.48);
+      boom.connect(boomGain); boomGain.connect(ctx.destination);
+      boom.start(start); boom.stop(start + 0.5);
     });
   }
 
+  function playVictoryFanfare() { playFireworks(); }
   function setMuted(m) {
     muted = !!m;
+    if (muted && engineAudio) engineAudio.pause();
     return muted;
   }
-
-  function isMuted() {
-    return muted;
-  }
+  function isMuted() { return muted; }
 
   // Creates a detailed Black Harley-Davidson Cruiser with Candidate Rider mounted on top!
   function createRiderRig(candidate, size = 'normal') {
@@ -290,12 +259,7 @@ window.HarleyKit = (function () {
   }
 
   return {
-    initAudio,
-    playBroomBroom,
-    playVictoryFanfare,
-    setMuted,
-    isMuted,
-    createRiderRig,
-    emitSmoke
+    initAudio, playBroomBroom, playVictoryFanfare, playFireworks,
+    setMuted, isMuted, createRiderRig, emitSmoke
   };
 })();

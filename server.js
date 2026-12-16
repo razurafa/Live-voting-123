@@ -1,181 +1,238 @@
-// Live voting Harley Davidson Race server - zero external npm dependencies. Run: node server.js
-const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto'), os = require('os');
-const PORT = process.env.PORT || 3000, PASS = process.env.ADMIN_PASS || 'admin123';
-const DATA = path.join(__dirname, 'data.json'), UP = path.join(__dirname, 'uploads'), PUB = __dirname;
+// ESM Live Voting - Anonymous repeat voting with separate public screen/admin dashboard.
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const os = require('os');
+
+const PORT = Number(process.env.PORT || 3000);
+const PASS = process.env.ADMIN_PASS || 'admin123';
+const DATA = path.join(__dirname, 'data.json');
+const UP = path.join(__dirname, 'uploads');
+const PUB = __dirname;
 fs.mkdirSync(UP, { recursive: true });
 
-let S = {
-  cfg: {
-    title: 'Annual Dinner 2026 - Harley Grand Prix',
-    open: true,
-    king: [
-      { n: 'Ahmad', e: '🤴' },
-      { n: 'Faiz', e: '🦁' },
-      { n: 'Hakim', e: '🔥' },
-      { n: 'Zack', e: '⚡' }
-    ],
-    queen: [
-      { n: 'Aina', e: '👸' },
-      { n: 'Sarah', e: '🦄' },
-      { n: 'Nurul', e: '🌹' },
-      { n: 'Mira', e: '🦋' }
-    ]
-  },
-  votes: {}
-};
+const defaultCfg = () => ({
+  title: 'ESM ANNUAL DINNER 2026',
+  subtitle: 'ROCK AND ROLL(S) • LIVE VOTING',
+  open: true,
+  kingTitle: 'KING GRAND PRIX',
+  queenTitle: 'QUEEN GRAND PRIX',
+  king: [
+    { n: 'Candidate King 1', e: '🤴' },
+    { n: 'Candidate King 2', e: '🦁' },
+    { n: 'Candidate King 3', e: '🔥' },
+    { n: 'Candidate King 4', e: '⚡' }
+  ],
+  queen: [
+    { n: 'Candidate Queen 1', e: '👸' },
+    { n: 'Candidate Queen 2', e: '🦄' },
+    { n: 'Candidate Queen 3', e: '🌹' },
+    { n: 'Candidate Queen 4', e: '🦋' }
+  ]
+});
 
+let S = { cfg: defaultCfg(), votes: [], round: 0, lastVoteAt: 0 };
 try {
-  S = JSON.parse(fs.readFileSync(DATA, 'utf8'));
-} catch (e) {}
+  const old = JSON.parse(fs.readFileSync(DATA, 'utf8'));
+  if (old && old.cfg) S.cfg = { ...defaultCfg(), ...old.cfg };
+  S.round = Number(old.round || 0);
+  S.lastVoteAt = Number(old.lastVoteAt || 0);
+  if (Array.isArray(old.votes)) {
+    S.votes = old.votes.filter(v => v && Number.isInteger(v.king) && Number.isInteger(v.queen))
+      .map(v => ({ id: v.id || crypto.randomUUID(), device: String(v.device || 'legacy'), king: v.king, queen: v.queen, at: v.at || Date.now() }));
+  } else if (old.votes && typeof old.votes === 'object') {
+    // Migrate the previous one-vote-per-cookie format into anonymous ballot records.
+    S.votes = Object.entries(old.votes).map(([device, v]) => ({
+      id: crypto.randomUUID(), device, king: Number(v.king), queen: Number(v.queen), at: Date.now()
+    })).filter(v => Number.isInteger(v.king) && Number.isInteger(v.queen));
+  }
+} catch (_) {}
 
-const save = () => fs.writeFile(DATA, JSON.stringify(S), () => {});
+const save = () => { try { fs.writeFileSync(DATA, JSON.stringify(S, null, 2)); } catch (err) { console.error('Could not save voting data:', err); } };
 
-const view = () => {
+function counts() {
   const c = { king: S.cfg.king.map(() => 0), queen: S.cfg.queen.map(() => 0) };
-  let t = 0;
-  for (const v of Object.values(S.votes)) {
-    t++;
+  for (const v of S.votes) {
     if (c.king[v.king] != null) c.king[v.king]++;
     if (c.queen[v.queen] != null) c.queen[v.queen]++;
   }
-  return { cfg: S.cfg, counts: c, total: t, round: S.round || 0 };
-};
+  return c;
+}
+function leadersFor(c, key) {
+  const arr = c[key] || [];
+  const max = Math.max(0, ...arr);
+  return max > 0 ? arr.map((v, i) => v === max ? i : -1).filter(i => i >= 0) : [];
+}
+function publicView() {
+  const c = counts();
+  const positions = { king: [], queen: [] };
+  for (const key of ['king', 'queen']) {
+    const max = Math.max(0, ...c[key]);
+    const scale = Math.max(max, 10);
+    positions[key] = c[key].map(v => max > 0 ? Math.min(1, v / scale) : 0);
+  }
+  return {
+    cfg: S.cfg,
+    round: S.round,
+    lastVoteAt: S.lastVoteAt || 0,
+    positions,
+    leaders: { king: leadersFor(c, 'king'), queen: leadersFor(c, 'queen') }
+  };
+}
+function adminView() {
+  const c = counts();
+  return {
+    cfg: S.cfg,
+    counts: c,
+    total: S.votes.length,
+    uniqueDevices: new Set(S.votes.map(v => v.device)).size,
+    round: S.round,
+    kingVotes: c.king.reduce((a, b) => a + b, 0),
+    queenVotes: c.queen.reduce((a, b) => a + b, 0)
+  };
+}
 
 const clients = new Set();
-const push = () => {
-  const d = 'data: ' + JSON.stringify(view()) + '\n\n';
-  clients.forEach(r => r.write(d));
-};
-setInterval(() => clients.forEach(r => r.write(':\n\n')), 25000);
+function push() {
+  const payload = 'data: ' + JSON.stringify(publicView()) + '\n\n';
+  for (const res of clients) {
+    try { res.write(payload); } catch (_) { clients.delete(res); }
+  }
+}
+setInterval(() => clients.forEach(res => { try { res.write(': ping\n\n'); } catch (_) { clients.delete(res); } }), 25000);
 
-const body = req => new Promise(ok => {
+const body = req => new Promise(resolve => {
   let b = '';
-  req.on('data', c => {
-    b += c;
-    if (b.length > 6e6) req.destroy();
+  req.on('data', chunk => {
+    b += chunk;
+    if (b.length > 8e6) req.destroy();
   });
   req.on('end', () => {
-    try { ok(JSON.parse(b || '{}')); } catch (e) { ok({}); }
+    try { resolve(JSON.parse(b || '{}')); } catch (_) { resolve({}); }
   });
 });
-
-const json = (res, o, code = 200) => {
-  res.writeHead(code, { 'Content-Type': 'application/json' });
-  res.end(JSON.stringify(o));
+const json = (res, obj, status = 200) => {
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.end(JSON.stringify(obj));
 };
-
 const MIME = {
-  '.html': 'text/html; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-  '.js': 'application/javascript; charset=utf-8',
-  '.jpg': 'image/jpeg',
-  '.png': 'image/png'
+  '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'application/javascript; charset=utf-8',
+  '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.wav': 'audio/wav', '.mp3': 'audio/mpeg'
 };
-
-const file = (res, f) => fs.readFile(f, (e, d) => {
-  if (e) { res.writeHead(404); return res.end('Not found'); }
-  res.writeHead(200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream' });
-  res.end(d);
-});
+function sendFile(res, filePath) {
+  fs.readFile(filePath, (err, data) => {
+    if (err) { res.writeHead(404); return res.end('Not found'); }
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(filePath).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'public, max-age=3600' });
+    res.end(data);
+  });
+}
+function setDeviceCookie(req, res) {
+  const match = (req.headers.cookie || '').match(/(?:^|; )d=([a-f0-9]{32})/);
+  if (match) return match[1];
+  const dev = crypto.randomBytes(16).toString('hex');
+  const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
+  res.setHeader('Set-Cookie', 'd=' + dev + '; Max-Age=31536000; Path=/; HttpOnly; SameSite=Lax' + secure);
+  return dev;
+}
+function authorized(req) { return req.headers['x-pass'] === PASS; }
 
 http.createServer(async (req, res) => {
-  const p = new URL(req.url, 'http://x').pathname;
-  let dev = ((req.headers.cookie || '').match(/(?:^|; )d=([a-f0-9]{32})/) || [])[1];
-  if (!dev) {
-    dev = crypto.randomBytes(16).toString('hex');
-    res.setHeader('Set-Cookie', 'd=' + dev + '; Max-Age=31536000; Path=/; HttpOnly; SameSite=Lax');
-  }
+  const url = new URL(req.url, 'http://local');
+  const p = url.pathname;
+  const dev = setDeviceCookie(req, res);
 
   if (p === '/api/events') {
-    res.writeHead(200, {
-      'Content-Type': 'text/event-stream',
-      'Cache-Control': 'no-cache',
-      Connection: 'keep-alive'
-    });
-    res.write('data: ' + JSON.stringify(view()) + '\n\n');
+    res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive' });
+    res.write('data: ' + JSON.stringify(publicView()) + '\n\n');
     clients.add(res);
     req.on('close', () => clients.delete(res));
     return;
   }
-
-  if (p === '/api/state') return json(res, { ...view(), voted: !!S.votes[dev] });
-
-  if (p === '/api/info') {
+  if (p === '/api/state' && req.method === 'GET') return json(res, publicView());
+  if (p === '/api/info' && req.method === 'GET') {
     const ips = [];
-    for (const l of Object.values(os.networkInterfaces())) {
-      for (const i of l) if (i.family === 'IPv4' && !i.internal) ips.push(i.address);
-    }
+    for (const links of Object.values(os.networkInterfaces())) for (const i of links || []) if (i.family === 'IPv4' && !i.internal) ips.push(i.address);
     return json(res, { ips, port: PORT });
   }
 
   if (p === '/api/vote' && req.method === 'POST') {
     const b = await body(req);
     if (!S.cfg.open) return json(res, { error: 'closed' }, 403);
-    if (S.votes[dev]) return json(res, { error: 'voted' }, 409);
     if (!Number.isInteger(b.king) || !Number.isInteger(b.queen) || !S.cfg.king[b.king] || !S.cfg.queen[b.queen]) {
       return json(res, { error: 'bad' }, 400);
     }
-    S.votes[dev] = { king: b.king, queen: b.queen };
+    // Repeat voting is intentional: every valid form submission is a separate anonymous ballot.
+    S.lastVoteAt = Date.now();
+    S.votes.push({ id: crypto.randomUUID(), device: dev, king: b.king, queen: b.queen, at: S.lastVoteAt });
     save();
     push();
+    // Do not expose live vote totals to the guest-facing endpoint.
     return json(res, { ok: 1 });
   }
 
-  if (p.startsWith('/api/admin/') && req.method === 'POST') {
-    if (req.headers['x-pass'] !== PASS) return json(res, { error: 'auth' }, 401);
-    const b = await body(req), a = p.slice(11);
-    if (a === 'cfg') {
-      const cl = x => (Array.isArray(x) ? x : []).slice(0, 12).map(c => ({
-        n: String(c.n || '').slice(0, 40),
-        e: String(c.e || '').slice(0, 8),
-        p: /^[a-f0-9]{16}\.(jpg|png)$/.test(c.p || '') ? c.p : undefined
-      })).filter(c => c.n.trim());
-      S.cfg = {
-        ...S.cfg,
-        title: String(b.title || '').slice(0, 80),
-        kingTitle: String(b.kingTitle || '').slice(0, 40),
-        queenTitle: String(b.queenTitle || '').slice(0, 40),
-        king: cl(b.king),
-        queen: cl(b.queen)
-      };
-    } else if (a === 'open') {
-      S.cfg.open = !!b.open;
-    } else if (a === 'reset') {
-      S.votes = {};
-      S.round = (S.round || 0) + 1;
-    } else if (a === 'photo') {
-      const m = /^data:image\/(jpeg|png);base64,(.+)$/.exec(b.data || '');
-      if (!m) return json(res, { error: 'bad' }, 400);
-      const ext = m[1] === 'png' ? 'png' : 'jpg';
-      const id = crypto.randomBytes(8).toString('hex') + '.' + ext;
-      fs.writeFileSync(path.join(UP, id), Buffer.from(m[2], 'base64'));
-      return json(res, { p: id });
+  if (p.startsWith('/api/admin/')) {
+    if (!authorized(req)) return json(res, { error: 'auth' }, 401);
+    if (p === '/api/admin/state' && req.method === 'GET') return json(res, adminView());
+    if (req.method === 'POST') {
+      const b = await body(req);
+      const action = p.slice('/api/admin/'.length);
+      if (action === 'cfg') {
+        const cleanCandidates = x => (Array.isArray(x) ? x : []).slice(0, 16).map(c => ({
+          n: String(c.n || '').trim().slice(0, 80),
+          e: String(c.e || '').slice(0, 8),
+          p: /^[a-f0-9]{16}\.(jpg|png)$/.test(c.p || '') ? c.p : undefined
+        })).filter(c => c.n);
+        const previous = S.cfg;
+        const nextCfg = {
+          ...previous,
+          title: String(b.title || '').trim().slice(0, 100) || previous.title,
+          subtitle: String(b.subtitle || '').trim().slice(0, 140),
+          kingTitle: String(b.kingTitle || '').trim().slice(0, 60) || 'KING GRAND PRIX',
+          queenTitle: String(b.queenTitle || '').trim().slice(0, 60) || 'QUEEN GRAND PRIX',
+          king: cleanCandidates(b.king),
+          queen: cleanCandidates(b.queen)
+        };
+        if (!nextCfg.king.length || !nextCfg.queen.length) return json(res, { error: 'Sekurang-kurangnya seorang calon bagi King dan Queen diperlukan.' }, 400);
+        S.cfg = nextCfg;
+      } else if (action === 'open') {
+        S.cfg.open = !!b.open;
+      } else if (action === 'reset') {
+        S.votes = [];
+        S.round = (S.round || 0) + 1;
+      } else if (action === 'photo') {
+        const match = /^data:image\/(jpeg|png);base64,([A-Za-z0-9+/=]+)$/.exec(b.data || '');
+        if (!match) return json(res, { error: 'bad photo' }, 400);
+        const ext = match[1] === 'png' ? 'png' : 'jpg';
+        const id = crypto.randomBytes(8).toString('hex') + '.' + ext;
+        fs.writeFileSync(path.join(UP, id), Buffer.from(match[2], 'base64'));
+        return json(res, { p: id });
+      } else {
+        return json(res, { error: 'unknown action' }, 404);
+      }
+      save();
+      push();
+      return json(res, { ok: 1 });
     }
-    save();
-    push();
-    return json(res, { ok: 1 });
   }
 
-  if (/^\/uploads\/[a-f0-9]{16}\.(jpg|png)$/.test(p)) {
-    return file(res, path.join(UP, path.basename(p)));
-  }
+  if (/^\/uploads\/[a-f0-9]{16}\.(jpg|png)$/.test(p)) return sendFile(res, path.join(UP, path.basename(p)));
+  if (/^\/audio\/[a-z0-9-]+\.wav$/.test(p)) return sendFile(res, path.join(PUB, p));
 
-  const f = p === '/' ? 'vote.html'
-          : p === '/screen' ? 'screen.html'
-          : p === '/style.css' ? 'style.css'
-          : p === '/harley.js' ? 'harley.js'
-          : null;
-  f ? file(res, path.join(PUB, f)) : (res.writeHead(404), res.end('Not found'));
+  const routes = {
+    '/': 'vote.html', '/screen': 'screen.html', '/admin': 'admin.html',
+    '/style.css': 'style.css', '/harley.js': 'harley.js'
+  };
+  const f = routes[p];
+  if (f) return sendFile(res, path.join(PUB, f));
+  res.writeHead(404); res.end('Not found');
 }).listen(PORT, '0.0.0.0', () => {
-  console.log('\n==================================================');
-  console.log('🏍️  HARLEY DAVIDSON LIVE VOTING RACE SERVER');
-  console.log('==================================================');
-  console.log('VOTING  : http://localhost:' + PORT + '/');
-  console.log('SCREEN  : http://localhost:' + PORT + '/screen   (Admin pass: ' + PASS + ')');
-  for (const l of Object.values(os.networkInterfaces())) {
-    for (const i of l) if (i.family === 'IPv4' && !i.internal) {
-      console.log('WIFI URL: http://' + i.address + ':' + PORT + '/');
-    }
-  }
-  console.log('==================================================\n');
+  console.log('\n==============================================');
+  console.log('🏁 ESM LIVE VOTING SERVER');
+  console.log('Guest voting : http://localhost:' + PORT + '/');
+  console.log('Projector    : http://localhost:' + PORT + '/screen');
+  console.log('Admin        : http://localhost:' + PORT + '/admin');
+  console.log('Admin pass   : ' + PASS);
+  for (const links of Object.values(os.networkInterfaces())) for (const i of links || []) if (i.family === 'IPv4' && !i.internal) console.log('LAN URL      : http://' + i.address + ':' + PORT + '/');
+  console.log('==============================================\n');
 });

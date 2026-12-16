@@ -2,111 +2,78 @@
 <html lang="ms">
 <head>
   <meta charset="utf-8">
-  <title>🏍️ Undi King &amp; Queen Harley Grand Prix</title>
+  <title>ESM Live Voting</title>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <link rel="stylesheet" href="/style.css">
-  <script src="/harley.js"></script>
 </head>
 <body>
-  <div class="wrap" id="v"></div>
+  <main class="wrap guest-wrap" id="guest"></main>
 <script>
-const V = document.getElementById('v');
-let st, picks = { king: null, queen: null }, busy = false;
-
-const el = (t, c, x) => {
-  const e = document.createElement(t);
-  if (c) e.className = c;
-  if (x != null) e.textContent = x;
-  return e;
-};
-
-const av = c => {
-  const d = el('div', 'av');
-  if (c.p) {
-    const i = new Image();
-    i.src = '/uploads/' + c.p;
-    d.append(i);
-  } else {
-    d.append(el('span', 'em', c.e || '😎'));
-  }
-  return d;
-};
-
-const msg = (e, t) => {
-  const d = el('div', 'msg');
-  d.append(el('div', 'big', e), el('p', '', t));
-  V.append(d);
-};
-
-let mine = false;
-
-
+const root = document.getElementById('guest');
+let state = null, picks = { king: null, queen: null }, busy = false, submitted = false;
+const make = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+function avatar(c) {
+  const box = make('div', 'av');
+  if (c.p) { const img = new Image(); img.src = '/uploads/' + c.p; img.alt = c.n; box.append(img); }
+  else box.append(make('span', 'em', c.e || '😎'));
+  return box;
+}
+function showMessage(icon, heading, detail, actionLabel, action) {
+  root.textContent = '';
+  const box = make('section', 'guest-message');
+  box.append(make('div', 'guest-message-icon', icon), make('h2', '', heading), make('p', '', detail));
+  if (actionLabel) { const b = make('button', 'main', actionLabel); b.onclick = action; box.append(b); }
+  root.append(box);
+}
 async function load() {
-  st = await (await fetch('/api/state')).json();
-  try { mine = localStorage.getItem('voted') === String(st.round); } catch (e) { mine = false; }
-  draw();
+  try { state = await (await fetch('/api/state', { cache: 'no-store' })).json(); render(); }
+  catch (_) { showMessage('📡', 'Sambungan terganggu', 'Semak internet atau cuba refresh halaman ini.'); }
 }
-
-function draw() {
-  V.textContent = '';
-  V.append(
-    el('h1', '', '🏍️ ' + st.cfg.title),
-    el('p', 'sub', 'Pilih King & Queen anda untuk memecutkan Harley mereka! 🔥')
-  );
-
-  if (st.voted || mine) {
-    return msg('🏍️💨', 'Broom! Broom! Undian anda sudah direkod. Tengok skrin utama untuk lihat motor mereka memecut!');
+function render() {
+  root.textContent = '';
+  root.append(make('p', 'guest-kicker', state.cfg.subtitle || 'ROCK AND ROLL(S) • LIVE VOTING'));
+  root.append(make('h1', 'guest-title', state.cfg.title || 'ESM ANNUAL DINNER'));
+  root.append(make('p', 'guest-intro', 'Pilih seorang calon King dan seorang calon Queen. Tekan hantar untuk rekodkan undian.'));
+  if (!state.cfg.open) return showClosed();
+  if (submitted) {
+    const box = make('section', 'guest-message');
+    box.append(make('div', 'guest-message-icon', '✅'), make('h2', '', 'Undian berjaya direkod!'), make('p', '', 'Terima kasih. Anda boleh mengundi sekali lagi menggunakan telefon yang sama.'));
+    const again = make('button', 'main', '🗳️ UNDI LAGI');
+    again.onclick = () => { submitted = false; picks = { king: null, queen: null }; render(); };
+    box.append(again);
+    root.append(box);
+    return;
   }
-  if (!st.cfg.open) {
-    return msg('🏁', 'Perlumbaan & undian sudah ditutup.');
-  }
-
-  [['king', st.cfg.kingTitle || '🤴 KING'], ['queen', st.cfg.queenTitle || '👸 QUEEN']].forEach(([k, lab]) => {
-    V.append(el('h2', '', lab));
-    const g = el('div', 'grid');
-    st.cfg[k].forEach((c, i) => {
-      const b = el('button', 'cand' + (picks[k] === i ? ' sel' : ''));
-      b.append(av(c), el('span', 'n', c.n));
-      b.onclick = () => {
-        HarleyKit.initAudio();
-        picks[k] = i;
-        draw();
-      };
-      g.append(b);
+  [['king', state.cfg.kingTitle || 'KING GRAND PRIX'], ['queen', state.cfg.queenTitle || 'QUEEN GRAND PRIX']].forEach(([key, title]) => {
+    root.append(make('h2', 'guest-category', title));
+    const grid = make('div', 'grid');
+    state.cfg[key].forEach((c, i) => {
+      const b = make('button', 'cand' + (picks[key] === i ? ' sel' : ''));
+      b.type = 'button'; b.append(avatar(c), make('span', 'n', c.n));
+      b.onclick = () => { picks[key] = i; render(); };
+      grid.append(b);
     });
-    V.append(g);
+    root.append(grid);
   });
-
-  const s = el('button', 'main', '🔥 Hantar Undian & Pecutkan Motor!');
-  s.disabled = picks.king == null || picks.queen == null || busy;
-  s.onclick = submit;
-  V.append(s);
+  const submit = make('button', 'main', busy ? 'Menghantar...' : '🔥 HANTAR UNDIAN');
+  submit.disabled = picks.king == null || picks.queen == null || busy;
+  submit.onclick = sendVote;
+  root.append(submit);
+  root.append(make('p', 'guest-note', 'Anda boleh menghantar lebih daripada satu undian. Setiap kali tekan Hantar, satu borang undian baharu akan direkodkan.'));
 }
-
-async function submit() {
-  HarleyKit.initAudio();
-  HarleyKit.playBroomBroom(1.0);
-  busy = true;
-  draw();
+function showClosed() { showMessage('🏁', 'Undian telah ditutup', 'Terima kasih atas sokongan anda.'); }
+async function sendVote() {
+  if (busy || picks.king == null || picks.queen == null) return;
+  busy = true; render();
   try {
-    const r = await fetch('/api/vote', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(picks)
-    });
-    if (r.ok || r.status === 409) {
-      mine = true;
-      try { localStorage.setItem('voted', String(st.round)); } catch (e) {}
-    } else if (r.status === 403) {
-      alert('Undian sudah ditutup');
-    }
-  } catch (e) {
-    alert('Tak berjaya hantar. Cuba lagi.');
-  }
-  busy = false;
-  load();
+    const response = await fetch('/api/vote', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(picks) });
+    if (response.ok) submitted = true;
+    else if (response.status === 403) { await load(); showClosed(); return; }
+    else throw new Error('vote failed');
+  } catch (_) { alert('Undian tidak berjaya dihantar. Cuba sekali lagi.'); }
+  busy = false; await load();
+  if (submitted) render();
 }
-
 load();
 </script>
 </body>
