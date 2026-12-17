@@ -2,7 +2,7 @@
 <html lang="ms">
 <head>
   <meta charset="utf-8">
-  <title>ESM • Live Voting Race</title>
+  <title>ESM Annual Dinner • Grand Prix v6</title>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <link rel="stylesheet" href="/style.css">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -16,7 +16,7 @@
   <main class="projector-wrap">
     <header class="projector-header">
       <div class="projector-title-block">
-        <img id="brand-logo" class="brand-logo" src="/logo.webp" alt="Easteel logo">
+        <img id="brand-logo" class="brand-logo" src="/logo.webp" alt="NatSteel logo">
         <div class="projector-event-copy">
           <h1 id="event-title">ESM ANNUAL DINNER 2026</h1>
           <p id="event-subtitle" class="screen-subtitle">ROCK AND ROLL(S) • LIVE VOTING</p>
@@ -31,17 +31,6 @@
     </header>
 
     <section class="race-board" id="race-board"></section>
-
-    <footer class="projector-footer">
-      <span class="race-footer-copy">🏁 ONE BALLOT = ONE KING + ONE QUEEN • YOU MAY VOTE AGAIN<br>
-        <small id="finish-target-label" class="audio-credit">GARISAN PENAMAT: 50 UNDI BAGI SETIAP CALON</small>
-      </span>
-      <div class="audio-controls">
-        <span id="audio-status" class="audio-status">AUDIO OFF</span>
-        <button class="audio-button audio-primary" id="startAudioBtn">▶ START ENGINE + SLOW ROCK</button>
-        <button class="audio-button" id="engineBtn">🏍️ TEST ENGINE</button>
-      </div>
-    </footer>
   </main>
 
   <button id="openControlPanel" class="screen-control-tab" type="button">⚙ EDIT &amp; CONTROL</button>
@@ -62,6 +51,21 @@
     </div>
 
     <div id="controlContent" hidden>
+      <section class="side-section side-audio-section">
+        <h3>🔊 AUDIO CONTROL • SOUND CHECK</h3>
+        <p id="audio-status" class="audio-status side-audio-status" aria-live="polite">AUDIO BELUM DIAKTIFKAN</p>
+        <div class="side-audio-grid">
+          <button id="panelStartAudio" class="side-primary-button" type="button">▶ ENJIN + SLOW ROCK</button>
+          <button id="panelEngineOnly" class="side-mini-button" type="button">🏍️ TEST / START ENJIN</button>
+          <button id="panelMusicOnly" class="side-mini-button" type="button">🎵 PLAY SLOW ROCK</button>
+          <button id="panelFireworksTest" class="side-fireworks-button" type="button">🎆 TEST BUNYI FIREWORKS</button>
+          <button id="panelStopAudio" class="side-mini-button side-stop-audio" type="button">Ⅱ STOP SEMUA AUDIO</button>
+        </div>
+        <label class="side-volume-label">Volume enjin <span id="engineVolLabel">82%</span><input id="engineVolume" type="range" min="0" max="100" step="1" value="82"></label>
+        <label class="side-volume-label">Volume slow rock <span id="musicVolLabel">42%</span><input id="musicVolume" type="range" min="0" max="100" step="1" value="42"></label>
+        <p class="side-hint">Tekan butang sekali untuk benarkan audio dalam browser. Enjin dan muzik boleh dimainkan berulang sebagai bunyi latar. Gunakan TEST FIREWORKS untuk dengar bunyi pengumuman.</p>
+      </section>
+
       <section class="side-section">
         <div class="side-section-title"><h3>📊 LIVE STATISTICS</h3><button id="refreshStats" class="side-mini-button" type="button">↻</button></div>
         <div class="side-stats-grid">
@@ -101,13 +105,7 @@
       </section>
 
       <section class="side-section">
-        <h3>🎛️ AUDIO &amp; UNDIAN</h3>
-        <div class="side-audio-actions">
-          <button id="panelStartAudio" class="side-primary-button" type="button">▶ START ENGINE + SLOW ROCK</button>
-          <button id="panelStopAudio" class="side-mini-button" type="button">Ⅱ STOP AUDIO</button>
-          <label class="side-volume-label">Volume enjin <span id="engineVolLabel">32%</span><input id="engineVolume" type="range" min="0" max="100" step="1" value="32"></label>
-          <label class="side-volume-label">Volume slow rock <span id="musicVolLabel">22%</span><input id="musicVolume" type="range" min="0" max="100" step="1" value="22"></label>
-        </div>
+        <h3>🎛️ KAWALAN UNDIAN</h3>
         <div class="side-control-actions">
           <button id="saveSideSettings" class="side-primary-button" type="button">💾 SIMPAN SEMUA PERUBAHAN</button>
           <button id="toggleSideVoting" class="side-close-voting" type="button">Tutup Undian &amp; Umumkan Pemenang</button>
@@ -121,6 +119,7 @@
 
   <audio id="bgm" src="/audio/slow-rock-loop.wav" preload="auto" loop></audio>
   <audio id="engineLoop" src="/audio/vtwin-engine-loop.wav" preload="auto" loop></audio>
+  <audio id="fireworksAudio" src="/audio/fireworks-grand-finale.wav" preload="auto"></audio>
 
 <script>
 const $ = s => document.querySelector(s);
@@ -137,11 +136,11 @@ function avatar(c) {
   return box;
 }
 async function makeQR() {
-  let voteUrl = location.origin + '/';
+  let voteUrl = location.origin + '/vote';
   try {
     const info = await (await fetch('/api/info', { cache: 'no-store' })).json();
     if ((location.hostname === 'localhost' || location.hostname === '127.0.0.1') && info.ips && info.ips[0]) {
-      voteUrl = location.protocol + '//' + info.ips[0] + ':' + info.port + '/';
+      voteUrl = location.protocol + '//' + info.ips[0] + ':' + info.port + '/vote';
     }
   } catch (_) {}
   $('#vote-url').textContent = voteUrl;
@@ -155,7 +154,6 @@ function buildScreen(cfg) {
   $('#event-subtitle').textContent = cfg.subtitle || 'ROCK AND ROLL(S) • LIVE VOTING';
   $('#brand-logo').src = logoUrl(cfg);
   $('#brand-logo').alt = 'Logo ' + (cfg.title || 'ESM');
-  $('#finish-target-label').textContent = 'GARISAN PENAMAT: ' + (cfg.raceTarget || 50) + ' UNDI BAGI SETIAP CALON';
   const board = $('#race-board'); board.textContent = ''; lanes = {};
   [['king', cfg.kingTitle || 'KING GRAND PRIX'], ['queen', cfg.queenTitle || 'QUEEN GRAND PRIX']].forEach(([key, title]) => {
     const circuit = make('section', 'race-circuit');
@@ -191,7 +189,6 @@ function updateScreen(data) {
   const open = !!data.cfg.open;
   $('#race-status').textContent = open ? '🟢 LIVE VOTING • SCAN QR TO VOTE' : '🏁 VOTING CLOSED • WINNERS ANNOUNCED';
   $('#race-status').className = 'projector-status ' + (open ? 'status-open' : 'status-closed');
-  $('#finish-target-label').textContent = 'GARISAN PENAMAT: ' + (data.cfg.raceTarget || 50) + ' UNDI BAGI SETIAP CALON';
   ['king', 'queen'].forEach(key => {
     const positions = data.positions[key] || [];
     const leaders = data.leaders[key] || [];
@@ -299,7 +296,7 @@ function showWinner(data) {
     modal.append(close); empty.append(modal); root.append(empty); celebrationVisible = true; return;
   }
   celebrationVisible = true;
-  HarleyKit.playFireworks(); startFireworks(); startConfetti();
+  playFireworksSound(); startFireworks(); startConfetti();
   const overlay = make('div', 'winner-overlay');
   const modal = make('div', 'winner-modal');
   modal.append(make('p', 'winner-kicker', '🏁 THE FINAL RESULT 🏁'), make('h2', 'winner-title', 'AND THE WINNERS ARE…'));
@@ -323,42 +320,111 @@ function showWinner(data) {
   close.onclick = stopCelebration; modal.append(close); overlay.append(modal); root.append(overlay);
 }
 
-// Audio must be started by a real click because modern browsers block autoplay.
-const bgm = $('#bgm'), engineLoop = $('#engineLoop');
-bgm.volume = 0.22; engineLoop.volume = 0.32;
+// Audio controls live in the right-side AJK panel. The browser needs one real click
+// before background tracks and the winner sound can play.
+const bgm = $('#bgm'), engineLoop = $('#engineLoop'), fireworksAudio = $('#fireworksAudio');
+bgm.volume = 0.42;
+engineLoop.volume = 0.82;
+fireworksAudio.volume = 1.0;
+let fireworksUnlocked = false;
+
+function setAudioStatus(message, isError = false) {
+  const status = $('#audio-status');
+  status.textContent = message;
+  status.classList.toggle('audio-is-on', !isError && (musicOn || engineOn));
+  status.classList.toggle('audio-is-error', isError);
+}
 function refreshAudioButtons() {
-  const allOn = musicOn && engineOn;
-  $('#startAudioBtn').textContent = allOn ? 'Ⅱ STOP ENGINE + SLOW ROCK' : '▶ START ENGINE + SLOW ROCK';
-  $('#panelStartAudio').textContent = allOn ? 'Ⅱ AUDIO SEDANG DIMAINKAN' : '▶ START ENGINE + SLOW ROCK';
-  $('#audio-status').textContent = allOn ? '🔊 ENGINE + SLOW ROCK ON' : (engineOn ? '🏍️ ENGINE ON' : (musicOn ? '🎵 SLOW ROCK ON' : 'AUDIO OFF'));
-  $('#audio-status').classList.toggle('audio-is-on', engineOn || musicOn);
+  $('#panelStartAudio').textContent = (musicOn && engineOn) ? 'Ⅱ HENTI ENJIN + SLOW ROCK' : '▶ ENJIN + SLOW ROCK';
+  $('#panelEngineOnly').textContent = engineOn ? 'Ⅱ HENTI ENJIN' : '🏍️ START ENJIN LOOP';
+  $('#panelMusicOnly').textContent = musicOn ? 'Ⅱ HENTI SLOW ROCK' : '🎵 PLAY SLOW ROCK';
+  if (musicOn && engineOn) setAudioStatus('🔊 ENJIN + SLOW ROCK SEDANG DIMAINKAN');
+  else if (engineOn) setAudioStatus('🏍️ BUNYI ENJIN SEDANG LOOP');
+  else if (musicOn) setAudioStatus('🎵 SLOW ROCK SEDANG DIMAINKAN');
+  else setAudioStatus('AUDIO BERHENTI');
+}
+async function unlockFireworksAudio() {
+  if (fireworksUnlocked) return true;
+  const wasMuted = fireworksAudio.muted;
+  try {
+    fireworksAudio.muted = true;
+    fireworksAudio.currentTime = 0;
+    await fireworksAudio.play();
+    fireworksAudio.pause();
+    fireworksAudio.currentTime = 0;
+    fireworksAudio.muted = wasMuted;
+    fireworksUnlocked = true;
+    return true;
+  } catch (_) {
+    fireworksAudio.muted = wasMuted;
+    return false;
+  }
 }
 async function startAllAudio() {
+  HarleyKit.initAudio();
+  const results = await Promise.allSettled([bgm.play(), engineLoop.play()]);
+  musicOn = !bgm.paused;
+  engineOn = !engineLoop.paused;
+  await unlockFireworksAudio();
+  refreshAudioButtons();
+  if (!musicOn || !engineOn) {
+    const failed = [!musicOn ? 'slow-rock-loop.wav' : '', !engineOn ? 'vtwin-engine-loop.wav' : ''].filter(Boolean).join(' dan ');
+    setAudioStatus('GAGAL MAIN: ' + failed + '. Semak fail audio / speaker browser.', true);
+  }
+}
+async function toggleEngineAudio() {
+  HarleyKit.initAudio();
   try {
-    HarleyKit.initAudio(); audioUnlocked = true;
-    const results = await Promise.allSettled([bgm.play(), engineLoop.play()]);
-    musicOn = !bgm.paused; engineOn = !engineLoop.paused;
-    refreshAudioButtons();
-    if (!musicOn || !engineOn) alert('Satu audio tidak dapat dimainkan. Cuba klik START AUDIO sekali lagi dan pastikan tab ini tidak disenyapkan.');
-  } catch (err) { alert('Audio disekat oleh browser. Klik sekali lagi untuk benarkan audio.'); }
+    if (engineLoop.paused) await engineLoop.play(); else engineLoop.pause();
+    engineOn = !engineLoop.paused; refreshAudioButtons();
+  } catch (err) { setAudioStatus('ENJIN TAK DAPAT DIMAINKAN: ' + (err.message || 'audio error'), true); }
+}
+async function toggleMusicAudio() {
+  HarleyKit.initAudio();
+  try {
+    if (bgm.paused) await bgm.play(); else bgm.pause();
+    musicOn = !bgm.paused; refreshAudioButtons();
+  } catch (err) { setAudioStatus('MUZIK TAK DAPAT DIMAINKAN: ' + (err.message || 'audio error'), true); }
 }
 function stopAllAudio() {
-  bgm.pause(); engineLoop.pause(); musicOn = false; engineOn = false; refreshAudioButtons();
+  bgm.pause(); engineLoop.pause(); fireworksAudio.pause();
+  bgm.currentTime = 0; engineLoop.currentTime = 0; fireworksAudio.currentTime = 0;
+  musicOn = false; engineOn = false; refreshAudioButtons();
 }
-$('#startAudioBtn').onclick = () => (musicOn && engineOn) ? stopAllAudio() : startAllAudio();
-$('#panelStartAudio').onclick = () => startAllAudio();
+async function playFireworksSound() {
+  try {
+    fireworksAudio.pause(); fireworksAudio.currentTime = 0; fireworksAudio.volume = 1;
+    await fireworksAudio.play();
+  } catch (err) {
+    setAudioStatus('BUNYI FIREWORKS TAK DAPAT DIMAINKAN. Tekan TEST FIREWORKS sekali di panel AJK.', true);
+    // Web Audio version is retained as a fallback in case the WAV cannot play.
+    HarleyKit.playFireworks();
+  }
+}
+$('#panelStartAudio').onclick = () => (musicOn && engineOn) ? stopAllAudio() : startAllAudio();
+$('#panelEngineOnly').onclick = toggleEngineAudio;
+$('#panelMusicOnly').onclick = toggleMusicAudio;
+$('#panelFireworksTest').onclick = () => playFireworksSound();
 $('#panelStopAudio').onclick = stopAllAudio;
-$('#engineVolume').oninput = () => { engineLoop.volume = Number($('#engineVolume').value) / 100; $('#engineVolLabel').textContent = $('#engineVolume').value + '%'; };
-$('#musicVolume').oninput = () => { bgm.volume = Number($('#musicVolume').value) / 100; $('#musicVolLabel').textContent = $('#musicVolume').value + '%'; };
-$('#engineBtn').onclick = async () => {
-  HarleyKit.initAudio(); audioUnlocked = true;
-  try { if (engineLoop.paused) { await engineLoop.play(); engineOn = true; } else { engineLoop.currentTime = 0; } refreshAudioButtons(); }
-  catch (_) { alert('Engine audio tidak dapat dimainkan. Cuba tekan START AUDIO dahulu.'); }
+$('#engineVolume').oninput = () => {
+  engineLoop.volume = Number($('#engineVolume').value) / 100;
+  $('#engineVolLabel').textContent = $('#engineVolume').value + '%';
+};
+$('#musicVolume').oninput = () => {
+  bgm.volume = Number($('#musicVolume').value) / 100;
+  $('#musicVolLabel').textContent = $('#musicVolume').value + '%';
 };
 bgm.addEventListener('play', () => { musicOn = true; refreshAudioButtons(); });
 bgm.addEventListener('pause', () => { musicOn = false; refreshAudioButtons(); });
 engineLoop.addEventListener('play', () => { engineOn = true; refreshAudioButtons(); });
 engineLoop.addEventListener('pause', () => { engineOn = false; refreshAudioButtons(); });
+[bgm, engineLoop, fireworksAudio].forEach((audio) => audio.addEventListener('error', () => {
+  const fileName = audio.currentSrc.split('/').pop() || 'audio file';
+  setAudioStatus('FAIL AUDIO: ' + fileName + ' tidak dapat dibaca / dijumpai.', true);
+}));
+fireworksAudio.addEventListener('ended', () => {
+  if (!musicOn && !engineOn) setAudioStatus('FIREWORKS SELESAI DIMAINKAN');
+});
 
 // Right-side AJK control panel (same screen; no need to navigate to /admin).
 const panel = $('#controlPanel');
@@ -436,35 +502,68 @@ function renderSideCandidates(key) {
     const top = make('div', 'side-candidate-top');
     const num = make('span', 'side-candidate-num', String(index + 1).padStart(2, '0'));
     const preview = make('div', 'side-candidate-preview');
-    if (candidate.p) { const img = new Image(); img.src = '/uploads/' + candidate.p; img.alt = candidate.n; preview.append(img); }
-    else preview.textContent = candidate.e || '🏍️';
+    if (candidate.p) {
+      const img = new Image(); img.src = '/uploads/' + candidate.p; img.alt = candidate.n || 'Gambar calon';
+      img.onerror = () => { preview.textContent = '⚠️'; };
+      preview.append(img);
+    } else preview.textContent = candidate.e || '🏍️';
+
     const fields = make('div', 'side-candidate-fields');
-    const name = make('input'); name.type = 'text'; name.maxLength = 80; name.placeholder = 'Nama penuh calon'; name.value = candidate.n || ''; name.oninput = () => { candidate.n = name.value; };
-    const emoji = make('input'); emoji.type = 'text'; emoji.maxLength = 8; emoji.placeholder = 'Emoji jika tiada gambar'; emoji.value = candidate.e || ''; emoji.oninput = () => { candidate.e = emoji.value; if (!candidate.p) preview.textContent = candidate.e || '🏍️'; };
+    const name = make('input'); name.type = 'text'; name.maxLength = 80; name.placeholder = 'Nama penuh calon'; name.value = candidate.n || '';
+    name.oninput = () => { candidate.n = name.value; };
+    const emoji = make('input'); emoji.type = 'text'; emoji.maxLength = 8; emoji.placeholder = 'Emoji jika tiada gambar'; emoji.value = candidate.e || '';
+    emoji.oninput = () => { candidate.e = emoji.value; if (!candidate.p) preview.textContent = candidate.e || '🏍️'; };
     fields.append(name, emoji);
+
     const tools = make('div', 'side-candidate-tools');
-    const uploadLabel = make('label', 'side-upload-button', '📷 GAMBAR');
     const file = make('input'); file.type = 'file'; file.accept = 'image/jpeg,image/png,image/webp'; file.hidden = true;
+    const upload = make('button', 'side-upload-button', candidate.p ? '📷 TUKAR GAMBAR' : '📷 PILIH GAMBAR');
+    upload.type = 'button'; upload.onclick = () => file.click();
     file.onchange = async () => {
       const f = file.files && file.files[0]; if (!f) return;
-      try { const data = await imageToJpegData(f); const result = await adminApi('/api/admin/photo','POST',{data}); candidate.p = result.p; renderSideCandidates(key); }
-      catch (err) { alert('Gagal memuat naik gambar: ' + err.message); }
+      if (!['image/jpeg','image/png','image/webp'].includes(f.type)) { alert('Gunakan gambar JPG, PNG atau WebP.'); file.value=''; return; }
+      if (f.size > 15 * 1024 * 1024) { alert('Saiz gambar terlalu besar. Sila pilih gambar bawah 15 MB.'); file.value=''; return; }
+      upload.disabled = true; upload.textContent = 'SEDANG UPLOAD…';
+      try {
+        const data = await imageToJpegData(f);
+        const result = await adminApi('/api/admin/photo', 'POST', { data });
+        candidate.p = result.p;
+        $('#sideSaveStatus').textContent = '✅ Gambar dimuat naik untuk ' + (candidate.n || 'calon') + '. Tekan SIMPAN SEMUA PERUBAHAN untuk paparkan.';
+        renderSideCandidates(key);
+      } catch (err) {
+        alert('Gagal memuat naik gambar: ' + (err.message || 'Format gambar tidak disokong.'));
+        upload.disabled = false; upload.textContent = candidate.p ? '📷 TUKAR GAMBAR' : '📷 PILIH GAMBAR';
+      }
     };
-    uploadLabel.append(file);
+    const photoStatus = make('small', 'side-photo-status', candidate.p ? 'GAMBAR DIPILIH' : 'BELUM ADA GAMBAR');
+    tools.append(upload);
+    if (candidate.p) {
+      const clearPhoto = make('button', 'side-clear-photo-button', 'BUANG GAMBAR');
+      clearPhoto.type = 'button';
+      clearPhoto.onclick = () => { candidate.p = ''; renderSideCandidates(key); $('#sideSaveStatus').textContent = 'Gambar dibuang daripada draf. Tekan SIMPAN SEMUA PERUBAHAN.'; };
+      tools.append(clearPhoto);
+    }
     const remove = make('button', 'side-remove-button', '✕'); remove.type = 'button'; remove.title = 'Buang calon';
-    remove.onclick = () => { if (draft[key].length <= 1) return alert('Sekurang-kurangnya seorang calon diperlukan.'); draft[key].splice(index, 1); renderSideCandidates(key); };
-    tools.append(uploadLabel, remove); top.append(num, preview, fields, tools); row.append(top); target.append(row);
+    remove.onclick = () => { if (draft[key].length <= 1) return alert('Sekurang-kurangnya seorang calon diperlukan.'); if (!confirm('Buang calon ' + (candidate.n || (index + 1)) + '?')) return; draft[key].splice(index, 1); renderSideCandidates(key); };
+    tools.append(remove, file);
+    top.append(num, preview, fields, tools, photoStatus);
+    row.append(top); target.append(row);
   });
 }
 function imageToJpegData(file) {
   return new Promise((resolve, reject) => {
-    const reader = new FileReader(); reader.onerror = reject;
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Fail gambar tidak dapat dibaca.'));
     reader.onload = () => {
-      const img = new Image(); img.onerror = reject;
+      const img = new Image();
+      img.onerror = () => reject(new Error('Gambar tidak dapat dibuka. Cuba simpan semula sebagai JPG atau PNG.'));
       img.onload = () => {
-        const side = Math.min(img.width, img.height), sx = (img.width-side)/2, sy = (img.height-side)/2;
-        const canvas = document.createElement('canvas'); canvas.width = 480; canvas.height = 480;
-        canvas.getContext('2d').drawImage(img, sx, sy, side, side, 0, 0, 480, 480);
+        const side = Math.min(img.width, img.height);
+        const sx = (img.width - side) / 2, sy = (img.height - side) / 2;
+        const canvas = document.createElement('canvas'); canvas.width = 640; canvas.height = 640;
+        const context = canvas.getContext('2d');
+        context.fillStyle = '#ffffff'; context.fillRect(0, 0, 640, 640);
+        context.drawImage(img, sx, sy, side, side, 0, 0, 640, 640);
         resolve(canvas.toDataURL('image/jpeg', 0.9));
       };
       img.src = reader.result;

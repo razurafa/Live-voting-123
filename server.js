@@ -226,7 +226,9 @@ http.createServer(async (req, res) => {
   if (/^\/audio\/[a-z0-9-]+\.wav$/.test(p)) return sendFile(res, path.join(PUB, p));
 
   const routes = {
-    '/': 'vote.html', '/screen': 'screen.html', '/admin': 'admin.html',
+    // The public Render URL opens the projector screen by default.
+    // Guests reach the ballot only through the QR code at /vote.
+    '/': 'screen.html', '/screen': 'screen.html', '/vote': 'vote.html', '/admin': 'admin.html',
     '/style.css': 'style.css', '/harley.js': 'harley.js'
   };
   const f = routes[p];
@@ -235,10 +237,11 @@ http.createServer(async (req, res) => {
 }).listen(PORT, '0.0.0.0', () => {
   console.log('\n==============================================');
   console.log('🏁 ESM LIVE VOTING SERVER');
-  console.log('Guest voting : http://localhost:' + PORT + '/');
-  console.log('Projector    : http://localhost:' + PORT + '/screen');
+  console.log('Projector    : http://localhost:' + PORT + '/');
+  console.log('Guest voting : http://localhost:' + PORT + '/vote');
   console.log('Admin        : http://localhost:' + PORT + '/admin');
   console.log('Admin pass   : ' + PASS);
-  for (const links of Object.values(os.networkInterfaces())) for (const i of links || []) if (i.family === 'IPv4' && !i.internal) console.log('LAN URL      : http://' + i.address + ':' + PORT + '/');
+  for (const links of Object.values(os.networkInterfaces())) for (const i of links || []) if (i.family === 'IPv4' && !i.internal) console.log('LAN screen   : http://' + i.address + ':' + PORT + '/');
+  for (const links of Object.values(os.networkInterfaces())) for (const i of links || []) if (i.family === 'IPv4' && !i.internal) console.log('LAN voting   : http://' + i.address + ':' + PORT + '/vote');
   console.log('==============================================\n');
 });
