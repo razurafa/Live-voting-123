@@ -206,14 +206,10 @@ http.createServer(async (req, res) => {
   const dev = setDeviceCookie(req, res);
 
   if (p === '/api/health' && req.method === 'GET') {
-    const audioFiles = ['slow-rock-loop.wav', 'slow-rock-loop.mp3', 'vtwin-engine-loop.wav', 'vtwin-engine-loop.mp3', 'fireworks-grand-finale.wav'];
-    const assets = Object.fromEntries(audioFiles.map(name => {
-      const file = resolvePublicAsset('audio/' + name);
-      let exists = false, bytes = 0;
-      try { const stat = fs.statSync(file); exists = stat.isFile(); bytes = exists ? stat.size : 0; } catch (_) {}
-      return [name, { exists, bytes }];
-    }));
-    return json(res, { ok: true, app: 'ESM Live Voting Grand Prix', audio: assets, photoUploadDirectoryReady: fs.existsSync(UP) });
+    const bikeAsset = resolvePublicAsset('bike-3d.webp');
+    let bikeAssetExists = false;
+    try { bikeAssetExists = fs.statSync(bikeAsset).isFile(); } catch (_) {}
+    return json(res, { ok: true, app: 'ESM Live Voting Grand Prix v10', fireworksEmbedded: true, bikeAssetExists, photoUploadDirectoryReady: fs.existsSync(UP) });
   }
 
   if (p === '/api/events') {
@@ -300,7 +296,7 @@ http.createServer(async (req, res) => {
     // The public Render URL opens the projector screen by default.
     // Guests reach the ballot only through the QR code at /vote.
     '/': 'screen.html', '/screen': 'screen.html', '/vote': 'vote.html', '/admin': 'admin.html',
-    '/style.css': 'style.css', '/harley.js': 'harley.js'
+    '/style.css': 'style.css', '/harley.js': 'harley.js', '/bike-3d.webp': 'bike-3d.webp'
   };
   const f = routes[p];
   if (f) return sendFile(req, res, resolvePublicAsset(f));
