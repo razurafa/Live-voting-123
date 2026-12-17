@@ -1,16 +1,8 @@
-ESM LIVE VOTING — screen.html patch
-
-In screen.html, find BOTH occurrences of:
-
-}, 3300);
-
-Replace each with:
-
-}, 3600);
-
-This gives the winner reveal a 3.6-second delay, allowing the 3.1-second finish sprint to complete.
-
-Do not change the audio element or audio functions. Keep the original:
- /fireworks-grand-finale.wav
-
-After editing, commit the change to the main branch. Render should redeploy from the connected GitHub repository.
+--- a/screen.html
++++ b/screen.html
+@@
+-  playFireworksSound(); startFireworks(); startConfetti();
++  startFireworks(); startConfetti();
+@@
+-$('#panelFireworksTest').onclick = () => playFireworksSound();
++$('#panelFireworksTest').onclick = () => setAudioStatus('AUDIO DISABLED');
