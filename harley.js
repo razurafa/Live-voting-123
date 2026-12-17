@@ -1,54 +1,6 @@
 // ESM Live Voting: premium 3D motorcycle visual + fireworks-only fallback sound.
 window.HarleyKit = (function () {
-  let audioCtx = null;
-
-  function initAudio() {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!audioCtx && AC) audioCtx = new AC();
-    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
-    return audioCtx;
-  }
-
-  // Web Audio fireworks fallback in case the embedded WAV is blocked or fails.
-  function playFireworks() {
-    const ctx = initAudio();
-    if (!ctx) return;
-    [0, 0.42, 0.95, 1.42, 2.05].forEach((delay, index) => {
-      const start = ctx.currentTime + delay;
-      const duration = 0.65 + (index % 2) * 0.22;
-      const length = Math.floor(ctx.sampleRate * duration);
-      const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
-      const data = buffer.getChannelData(0);
-      for (let i = 0; i < length; i++) {
-        const fade = Math.pow(1 - i / length, 1.8);
-        data[i] = (Math.random() * 2 - 1) * fade;
-      }
-      const noise = ctx.createBufferSource();
-      noise.buffer = buffer;
-      const hp = ctx.createBiquadFilter();
-      hp.type = 'highpass'; hp.frequency.value = 1100 + index * 180;
-      const band = ctx.createBiquadFilter();
-      band.type = 'bandpass'; band.frequency.value = 2400 + index * 260; band.Q.value = 0.75;
-      const crackle = ctx.createGain();
-      crackle.gain.setValueAtTime(0.001, start);
-      crackle.gain.linearRampToValueAtTime(0.58, start + 0.025);
-      crackle.gain.exponentialRampToValueAtTime(0.001, start + duration);
-      noise.connect(hp); hp.connect(band); band.connect(crackle); crackle.connect(ctx.destination);
-      noise.start(start); noise.stop(start + duration);
-
-      const boom = ctx.createOscillator();
-      const boomGain = ctx.createGain();
-      boom.type = 'sine';
-      boom.frequency.setValueAtTime(85 - index * 4, start);
-      boom.frequency.exponentialRampToValueAtTime(34, start + 0.32);
-      boomGain.gain.setValueAtTime(0.001, start);
-      boomGain.gain.linearRampToValueAtTime(0.26, start + 0.012);
-      boomGain.gain.exponentialRampToValueAtTime(0.001, start + 0.48);
-      boom.connect(boomGain); boomGain.connect(ctx.destination);
-      boom.start(start); boom.stop(start + 0.5);
-    });
-  }
-
+  // No synthesized fireworks or engine audio. The original event WAV is played by screen.html.
   // Premium 3D motorcycle render with a large, editable candidate portrait overlay.
   function createRiderRig(candidate, size = 'normal') {
     const wrap = document.createElement('div');
@@ -105,5 +57,5 @@ window.HarleyKit = (function () {
     }
   }
 
-  return { initAudio, playFireworks, createRiderRig, emitSmoke };
+  return { createRiderRig, emitSmoke };
 })();

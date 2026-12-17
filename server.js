@@ -209,7 +209,10 @@ http.createServer(async (req, res) => {
     const bikeAsset = resolvePublicAsset('bike-3d.webp');
     let bikeAssetExists = false;
     try { bikeAssetExists = fs.statSync(bikeAsset).isFile(); } catch (_) {}
-    return json(res, { ok: true, app: 'ESM Live Voting Grand Prix v10', fireworksEmbedded: true, bikeAssetExists, photoUploadDirectoryReady: fs.existsSync(UP) });
+    const fireworksFile = resolvePublicAsset('fireworks-grand-finale.wav');
+    let fireworksFileExists = false, fireworksFileBytes = 0;
+    try { const st = fs.statSync(fireworksFile); fireworksFileExists = st.isFile(); fireworksFileBytes = fireworksFileExists ? st.size : 0; } catch (_) {}
+    return json(res, { ok: true, app: 'ESM Live Voting Grand Prix v10 - Original Fireworks', fireworksFileExists, fireworksFileBytes, bikeAssetExists, photoUploadDirectoryReady: fs.existsSync(UP) });
   }
 
   if (p === '/api/events') {
@@ -290,6 +293,7 @@ http.createServer(async (req, res) => {
 
   if (/^\/uploads\/[a-f0-9]{16}\.(jpg|png|webp)$/.test(p)) return sendFile(req, res, path.join(UP, path.basename(p)));
   if (p === '/logo.webp') return sendFile(req, res, resolvePublicAsset('logo.webp'));
+  if (p === '/fireworks-grand-finale.wav') return sendFile(req, res, resolvePublicAsset('fireworks-grand-finale.wav'));
   if (/^\/audio\/[a-z0-9-]+\.(wav|mp3|ogg)$/.test(p)) return sendFile(req, res, resolvePublicAsset(p.slice(1)));
 
   const routes = {
