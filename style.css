@@ -1222,3 +1222,15 @@ body.control-open .screen-control-panel { transform:translateX(0); }
 .crop-stage canvas { width:100%; height:100%; display:block; }
 .crop-live-preview img { object-fit:cover; }
 @media(max-width:650px){ .crop-workspace{grid-template-columns:1fr;gap:14px}.crop-stage{width:min(78vw,320px);height:min(78vw,320px)} }
+
+
+/* v9: stronger and more reliable candidate-photo editor layer */
+.crop-modal { z-index: 2147483000 !important; pointer-events: auto !important; }
+.crop-dialog { position: relative; z-index: 1; }
+.crop-stage { touch-action: none !important; cursor: grab; }
+.crop-stage.is-dragging { cursor: grabbing; }
+.crop-stage canvas { pointer-events: none; }
+.crop-safe-circle { pointer-events: none; }
+.crop-live-preview { flex: none; }
+.side-candidate-tools .side-mini-button { min-height: 34px; }
+.crop-open { overflow: hidden !important; }

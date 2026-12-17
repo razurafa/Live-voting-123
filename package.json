@@ -1,6 +1,6 @@
 {
   "name": "live-voting-harley",
-  "version": "5.0.0",
+  "version": "9.0.0",
   "scripts": {
     "start": "node server.js"
   },

@@ -2,7 +2,7 @@
 <html lang="ms">
 <head>
   <meta charset="utf-8">
-  <title>ESM Annual Dinner • Grand Prix v8</title>
+  <title>ESM Annual Dinner • Grand Prix v9</title>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <link rel="stylesheet" href="/style.css">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -517,27 +517,48 @@ function renderSideCandidates(key) {
 
     const tools = make('div', 'side-candidate-tools');
     const file = make('input'); file.type = 'file'; file.accept = 'image/jpeg,image/png,image/webp'; file.hidden = true;
-    const upload = make('button', 'side-upload-button', candidate.p ? '📷 TUKAR GAMBAR' : '📷 PILIH GAMBAR');
+    const upload = make('button', 'side-upload-button', candidate.p ? '📷 GANTI GAMBAR' : '📷 PILIH GAMBAR');
     upload.type = 'button'; upload.onclick = () => file.click();
     file.onchange = async () => {
-      const f = file.files && file.files[0]; if (!f) return;
+      const f = file.files && file.files[0];
+      if (!f) return;
       if (!['image/jpeg','image/png','image/webp'].includes(f.type)) { alert('Gunakan gambar JPG, PNG atau WebP.'); file.value=''; return; }
       if (f.size > 15 * 1024 * 1024) { alert('Saiz gambar terlalu besar. Sila pilih gambar bawah 15 MB.'); file.value=''; return; }
-      upload.disabled = true; upload.textContent = 'SEDANG UPLOAD…';
+      upload.disabled = true; upload.textContent = 'SEDANG MEMPROSES…';
       try {
-        const data = await openCandidateCropper(f);
-        const result = await adminApi('/api/admin/photo', 'POST', { data });
+        const croppedData = await openCandidateCropper(f);
+        const result = await adminApi('/api/admin/photo', 'POST', { data: croppedData });
         candidate.p = result.p;
-        $('#sideSaveStatus').textContent = '✅ Gambar dimuat naik untuk ' + (candidate.n || 'calon') + '. Tekan SIMPAN SEMUA PERUBAHAN untuk paparkan.';
+        $('#sideSaveStatus').textContent = '✅ Gambar siap disunting untuk ' + (candidate.n || 'calon') + '. Tekan SIMPAN SEMUA PERUBAHAN untuk paparkan.';
         renderSideCandidates(key);
       } catch (err) {
-        alert('Gagal memuat naik gambar: ' + (err.message || 'Format gambar tidak disokong.'));
-        upload.disabled = false; upload.textContent = candidate.p ? '📷 TUKAR GAMBAR' : '📷 PILIH GAMBAR';
-      }
+        alert('Gagal memproses gambar: ' + (err.message || 'Sila cuba gambar JPG, PNG atau WebP.'));
+        upload.disabled = false; upload.textContent = candidate.p ? '📷 GANTI GAMBAR' : '📷 PILIH GAMBAR';
+      } finally { file.value = ''; }
     };
-    const photoStatus = make('small', 'side-photo-status', candidate.p ? 'GAMBAR DIPILIH' : 'BELUM ADA GAMBAR');
     tools.append(upload);
     if (candidate.p) {
+      const edit = make('button', 'side-mini-button', '✂ EDIT FRAME');
+      edit.type = 'button';
+      edit.title = 'Laraskan semula kedudukan dan zoom gambar yang telah dimuat naik';
+      edit.onclick = async () => {
+        edit.disabled = true; edit.textContent = 'MEMBUKA…';
+        try {
+          const response = await fetch('/uploads/' + candidate.p, { cache: 'no-store' });
+          if (!response.ok) throw new Error('Fail gambar tidak ditemui pada server. Upload semula gambar asal.');
+          const blob = await response.blob();
+          const imageFile = new File([blob], (candidate.n || 'candidate') + '.jpg', { type: blob.type || 'image/jpeg' });
+          const croppedData = await openCandidateCropper(imageFile);
+          const result = await adminApi('/api/admin/photo', 'POST', { data: croppedData });
+          candidate.p = result.p;
+          $('#sideSaveStatus').textContent = '✅ Frame gambar dikemas kini untuk ' + (candidate.n || 'calon') + '. Tekan SIMPAN SEMUA PERUBAHAN.';
+          renderSideCandidates(key);
+        } catch (err) {
+          if (err.message !== 'Upload gambar dibatalkan.') alert('Tak dapat edit gambar: ' + (err.message || 'Sila cuba lagi.'));
+          edit.disabled = false; edit.textContent = '✂ EDIT FRAME';
+        }
+      };
+      tools.append(edit);
       const clearPhoto = make('button', 'side-clear-photo-button', 'BUANG GAMBAR');
       clearPhoto.type = 'button';
       clearPhoto.onclick = () => { candidate.p = ''; renderSideCandidates(key); $('#sideSaveStatus').textContent = 'Gambar dibuang daripada draf. Tekan SIMPAN SEMUA PERUBAHAN.'; };
@@ -546,6 +567,7 @@ function renderSideCandidates(key) {
     const remove = make('button', 'side-remove-button', '✕'); remove.type = 'button'; remove.title = 'Buang calon';
     remove.onclick = () => { if (draft[key].length <= 1) return alert('Sekurang-kurangnya seorang calon diperlukan.'); if (!confirm('Buang calon ' + (candidate.n || (index + 1)) + '?')) return; draft[key].splice(index, 1); renderSideCandidates(key); };
     tools.append(remove, file);
+    const photoStatus = make('small', 'side-photo-status', candidate.p ? 'GAMBAR DIPILIH • BOLEH EDIT FRAME' : 'BELUM ADA GAMBAR');
     top.append(num, preview, fields, tools, photoStatus);
     row.append(top); target.append(row);
   });
@@ -556,9 +578,9 @@ function openCandidateCropper(file) {
     reader.onerror = () => reject(new Error('Fail gambar tidak dapat dibaca.'));
     reader.onload = () => {
       const img = new Image();
-      img.onerror = () => reject(new Error('Gambar tidak dapat dibuka.'));
+      img.onerror = () => reject(new Error('Gambar tidak dapat dibuka. Sila gunakan JPG, PNG atau WebP.'));
       img.onload = () => {
-        const size = 320;
+        const size = 480;
         let zoom = 1, offsetX = 0, offsetY = 0, dragging = false, lastX = 0, lastY = 0;
         const base = Math.max(size / img.width, size / img.height);
         const overlay = make('div', 'crop-modal');
@@ -568,17 +590,17 @@ function openCandidateCropper(file) {
         heading.append(make('p','crop-kicker','CANDIDATE PHOTO EDITOR'), make('h2','','Adjust your photo'));
         const close = make('button','side-mini-button','✕'); close.type='button';
         head.append(heading, close);
-        dialog.append(head, make('p','crop-instruction','Drag gambar untuk ubah kedudukan muka. Gunakan slider untuk zoom. Pastikan muka berada dalam bulatan supaya jelas pada helmet dan frame.'));
+        dialog.append(head, make('p','crop-instruction','Seret gambar dalam ruang merah untuk laraskan kedudukan. Gunakan slider ZOOM. Pastikan muka berada di dalam bulatan kuning supaya masuk elok dalam frame helmet.'));
         const workspace = make('div','crop-workspace');
-        const stage = make('div','crop-stage');
+        const stage = make('div','crop-stage'); stage.setAttribute('aria-label','Ruang untuk menggerakkan gambar');
         const canvas = document.createElement('canvas'); canvas.width=size; canvas.height=size; stage.append(canvas);
         const safe = make('div','crop-safe-circle'); safe.append(make('span','','SAFE FRAME')); stage.append(safe);
         const options = make('div','crop-options');
         options.append(make('div','crop-preview-label','LIVE PREVIEW • RIDER HELMET'));
-        const preview = make('div','crop-live-preview'); const previewImg = new Image(); preview.append(previewImg); options.append(preview);
+        const preview = make('div','crop-live-preview'); const previewImg = new Image(); previewImg.alt='Preview gambar calon'; preview.append(previewImg); options.append(preview);
         const zoomLabel = make('label','crop-zoom-label'); zoomLabel.innerHTML='<span>ZOOM</span><strong id="cropZoomValue">100%</strong>';
-        const slider = document.createElement('input'); slider.type='range'; slider.min='1'; slider.max='3'; slider.step='0.01'; slider.value='1'; slider.id='cropZoom';
-        const tip = make('p','crop-tip','Tip: guna gambar potret yang menghadap kamera. Muka akan dipotong bulat pada paparan motor.');
+        const slider = document.createElement('input'); slider.type='range'; slider.min='1'; slider.max='4'; slider.step='0.01'; slider.value='1'; slider.id='cropZoom'; slider.setAttribute('aria-label','Zoom gambar');
+        const tip = make('p','crop-tip','Tip: seret gambar untuk mengubah kedudukan. Zoom masuk untuk close-up atau zoom keluar untuk paparkan lebih banyak bahagian muka.');
         options.append(zoomLabel, slider, tip);
         workspace.append(stage, options); dialog.append(workspace);
         const actions = make('div','crop-actions');
@@ -586,27 +608,54 @@ function openCandidateCropper(file) {
         const reset = make('button','side-mini-button','RESET KEDUDUKAN'); reset.type='button';
         const use = make('button','side-upload-button','GUNA GAMBAR INI'); use.type='button';
         actions.append(cancel, reset, use); dialog.append(actions); overlay.append(dialog); document.body.append(overlay);
-        const ctx=canvas.getContext('2d');
-        function draw(){
-          const scale=base*zoom, w=img.width*scale, h=img.height*scale;
-          const cx=(size-w)/2+offsetX, cy=(size-h)/2+offsetY;
+        document.body.classList.add('crop-open');
+        const ctx = canvas.getContext('2d', { alpha: false });
+        function clampOffsets() {
+          const w = img.width * base * zoom, h = img.height * base * zoom;
+          const limX = Math.max(0, (w - size) / 2), limY = Math.max(0, (h - size) / 2);
+          offsetX = Math.max(-limX, Math.min(limX, offsetX));
+          offsetY = Math.max(-limY, Math.min(limY, offsetY));
+        }
+        function draw() {
+          clampOffsets();
+          const scale = base * zoom, w = img.width * scale, h = img.height * scale;
+          const cx = (size - w) / 2 + offsetX, cy = (size - h) / 2 + offsetY;
           ctx.clearRect(0,0,size,size); ctx.fillStyle='#111'; ctx.fillRect(0,0,size,size);
           ctx.drawImage(img,cx,cy,w,h);
-          previewImg.src=canvas.toDataURL('image/jpeg',0.88);
-          const z=dialog.querySelector('#cropZoomValue'); if(z) z.textContent=Math.round(zoom*100)+'%';
+          previewImg.src = canvas.toDataURL('image/jpeg',0.9);
+          const z = dialog.querySelector('#cropZoomValue'); if (z) z.textContent = Math.round(zoom*100)+'%';
         }
-        function finish(){ overlay.remove(); }
-        function abort(){ finish(); reject(new Error('Upload gambar dibatalkan.')); }
-        close.onclick=cancel.onclick=abort;
-        slider.oninput=()=>{zoom=Number(slider.value);draw();};
-        reset.onclick=()=>{zoom=1;offsetX=offsetY=0;slider.value='1';draw();};
-        stage.addEventListener('pointerdown',e=>{dragging=true;lastX=e.clientX;lastY=e.clientY;stage.setPointerCapture(e.pointerId);});
-        stage.addEventListener('pointermove',e=>{if(!dragging)return;offsetX+=e.clientX-lastX;offsetY+=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;draw();});
-        stage.addEventListener('pointerup',()=>dragging=false); stage.addEventListener('pointercancel',()=>dragging=false);
-        use.onclick=()=>{const out=document.createElement('canvas');out.width=640;out.height=640;out.getContext('2d').drawImage(canvas,0,0,640,640);const data=out.toDataURL('image/jpeg',0.92);finish();resolve(data);};
+        function finish() { overlay.remove(); document.body.classList.remove('crop-open'); }
+        function abort() { finish(); reject(new Error('Upload gambar dibatalkan.')); }
+        close.onclick = cancel.onclick = abort;
+        slider.oninput = () => { zoom = Number(slider.value); draw(); };
+        reset.onclick = () => { zoom=1; offsetX=0; offsetY=0; slider.value='1'; draw(); };
+        stage.addEventListener('pointerdown', e => {
+          if (e.button !== undefined && e.button !== 0) return;
+          dragging=true; lastX=e.clientX; lastY=e.clientY; stage.classList.add('is-dragging');
+          try { stage.setPointerCapture(e.pointerId); } catch (_) {}
+          e.preventDefault();
+        });
+        stage.addEventListener('pointermove', e => {
+          if (!dragging) return;
+          const rect=stage.getBoundingClientRect();
+          const sx=size/Math.max(1,rect.width), sy=size/Math.max(1,rect.height);
+          offsetX += (e.clientX-lastX)*sx; offsetY += (e.clientY-lastY)*sy;
+          lastX=e.clientX; lastY=e.clientY; draw(); e.preventDefault();
+        });
+        const stopDrag=()=>{dragging=false;stage.classList.remove('is-dragging');};
+        stage.addEventListener('pointerup',stopDrag); stage.addEventListener('pointercancel',stopDrag); stage.addEventListener('lostpointercapture',stopDrag);
+        use.onclick=()=>{
+          try {
+            const output=document.createElement('canvas'); output.width=640; output.height=640;
+            output.getContext('2d',{alpha:false}).drawImage(canvas,0,0,640,640);
+            const data=output.toDataURL('image/jpeg',0.9);
+            finish(); resolve(data);
+          } catch (err) { alert('Tak dapat hasilkan gambar. Cuba gambar lain.'); }
+        };
         draw();
       };
-      img.src=reader.result;
+      img.src = reader.result;
     };
     reader.readAsDataURL(file);
   });

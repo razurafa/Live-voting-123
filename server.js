@@ -11,6 +11,25 @@ const STORE = process.env.STORAGE_DIR || __dirname;
 const DATA = path.join(STORE, 'data.json');
 const UP = path.join(STORE, 'uploads');
 const PUB = __dirname;
+
+// Resolve public assets even if a repository upload accidentally nests the
+// application folder one level below the Render working directory.
+function resolvePublicAsset(relativePath) {
+  const safe = String(relativePath || '').replace(/\\/g, '/').split('/').filter(part => part && part !== '.' && part !== '..');
+  const candidates = [path.join(PUB, ...safe), path.join(process.cwd(), ...safe)];
+  for (const base of [PUB, process.cwd()]) {
+    try {
+      for (const entry of fs.readdirSync(base, { withFileTypes: true })) {
+        if (!entry.isDirectory() || entry.name === 'node_modules' || entry.name === 'uploads') continue;
+        candidates.push(path.join(base, entry.name, ...safe));
+      }
+    } catch (_) {}
+  }
+  for (const candidate of candidates) {
+    try { if (fs.statSync(candidate).isFile()) return candidate; } catch (_) {}
+  }
+  return candidates[0];
+}
 fs.mkdirSync(STORE, { recursive: true });
 fs.mkdirSync(UP, { recursive: true });
 
@@ -186,6 +205,17 @@ http.createServer(async (req, res) => {
   const p = url.pathname;
   const dev = setDeviceCookie(req, res);
 
+  if (p === '/api/health' && req.method === 'GET') {
+    const audioFiles = ['slow-rock-loop.wav', 'slow-rock-loop.mp3', 'vtwin-engine-loop.wav', 'vtwin-engine-loop.mp3', 'fireworks-grand-finale.wav'];
+    const assets = Object.fromEntries(audioFiles.map(name => {
+      const file = resolvePublicAsset('audio/' + name);
+      let exists = false, bytes = 0;
+      try { const stat = fs.statSync(file); exists = stat.isFile(); bytes = exists ? stat.size : 0; } catch (_) {}
+      return [name, { exists, bytes }];
+    }));
+    return json(res, { ok: true, app: 'ESM Live Voting Grand Prix', audio: assets, photoUploadDirectoryReady: fs.existsSync(UP) });
+  }
+
   if (p === '/api/events') {
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive' });
     res.write('data: ' + JSON.stringify(publicView()) + '\n\n');
@@ -263,8 +293,8 @@ http.createServer(async (req, res) => {
   }
 
   if (/^\/uploads\/[a-f0-9]{16}\.(jpg|png|webp)$/.test(p)) return sendFile(req, res, path.join(UP, path.basename(p)));
-  if (p === '/logo.webp') return sendFile(req, res, path.join(PUB, 'logo.webp'));
-  if (/^\/audio\/[a-z0-9-]+\.(wav|mp3|ogg)$/.test(p)) return sendFile(req, res, path.join(PUB, p));
+  if (p === '/logo.webp') return sendFile(req, res, resolvePublicAsset('logo.webp'));
+  if (/^\/audio\/[a-z0-9-]+\.(wav|mp3|ogg)$/.test(p)) return sendFile(req, res, resolvePublicAsset(p.slice(1)));
 
   const routes = {
     // The public Render URL opens the projector screen by default.
@@ -273,7 +303,7 @@ http.createServer(async (req, res) => {
     '/style.css': 'style.css', '/harley.js': 'harley.js'
   };
   const f = routes[p];
-  if (f) return sendFile(req, res, path.join(PUB, f));
+  if (f) return sendFile(req, res, resolvePublicAsset(f));
   res.writeHead(404); res.end('Not found');
 }).listen(PORT, '0.0.0.0', () => {
   console.log('\n==============================================');
