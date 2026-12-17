@@ -2,7 +2,7 @@
 window.HarleyKit = (function () {
   let audioCtx = null;
   let muted = false;
-  const engineUrl = '/audio/vtwin-engine-loop.wav'; // Locally bundled V-twin-style engine loop; no external hotlink.
+  const engineUrl = '/audio/vtwin-engine-loop.mp3'; // Locally bundled V-twin-style engine loop; no external hotlink.
   let engineAudio = null;
   let revAudio = null;
 
@@ -117,7 +117,7 @@ window.HarleyKit = (function () {
     svg.innerHTML = `
       <defs>
         <clipPath id="headClip_${uid}">
-          <circle cx="103" cy="31" r="22" />
+          <circle cx="103" cy="32" r="29" />
         </clipPath>
         <linearGradient id="chrome_${uid}" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stop-color="#ffffff"/>
@@ -147,7 +147,7 @@ window.HarleyKit = (function () {
         <!-- Back & Torso in Black Biker Leather Jacket -->
         <path d="M74,78 C72,58 84,48 102,50 C114,52 120,62 117,77 Z" fill="#181a1f" stroke="#3a3f47" stroke-width="1.5"/>
         <!-- Orange/Gold Harley Racing Stripe on Jacket -->
-        <path d="M79,66 L115,64" stroke="#ff7b00" stroke-width="3" stroke-linecap="round"/>
+        <path d="M79,66 L115,64" stroke="#ff315d" stroke-width="3" stroke-linecap="round"/>
         <!-- Rider Leg & Biker Boot on Footpeg -->
         <path d="M88,76 L104,94 L117,104" fill="none" stroke="#14161a" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
         <path d="M112,104 L126,104" stroke="#090a0c" stroke-width="6" stroke-linecap="round"/>
@@ -197,7 +197,7 @@ window.HarleyKit = (function () {
 
         <!-- Iconic Harley Teardrop Fuel Tank (Jet Black with Orange/Gold Bar & Shield Accent) -->
         <path d="M91,74 C96,57 122,55 137,66 C139,71 131,77 115,77 C102,77 94,76 91,74 Z" fill="url(#blackBody_${uid})" stroke="#454b54" stroke-width="1.3"/>
-        <path d="M104,66 L126,66 L122,71 L108,71 Z" fill="#ff7b00" stroke="#ffcf4a" stroke-width="0.8"/>
+        <path d="M104,66 L126,66 L122,71 L108,71 Z" fill="#ff315d" stroke="#ff9db0" stroke-width="0.8"/>
 
         <!-- V-Twin Chrome & Black Engine Block -->
         <g transform="translate(86, 78)">
@@ -229,16 +229,17 @@ window.HarleyKit = (function () {
 
       <!-- CANDIDATE HEAD / FACE AVATAR MOUNTED ON RIDER -->
       <g class="rider-head">
-        <!-- Helmet / Biker Rim Ring -->
-        <circle cx="103" cy="31" r="24" fill="#181a20" stroke="#ffcf4a" stroke-width="2.6"/>
+        <!-- Oversized candidate helmet portrait with neon-red double rim -->
+        <circle cx="103" cy="32" r="37" fill="#090a0e" stroke="#ff315d" stroke-width="4.5"/>
+        <circle cx="103" cy="32" r="33.5" fill="#17131a" stroke="#ffcf4a" stroke-width="1.8"/>
         ${
           candidate.p
-            ? `<image href="/uploads/${candidate.p}" x="81" y="9" width="44" height="44" preserveAspectRatio="xMidYMid slice" clip-path="url(#headClip_${uid})" />`
-            : `<circle cx="103" cy="31" r="22" fill="#2b2140"/>
-               <text x="103" y="39" text-anchor="middle" font-size="24">${candidate.e || '😎'}</text>`
+            ? `<image href="/uploads/${candidate.p}" x="69" y="-2" width="68" height="68" preserveAspectRatio="xMidYMid slice" clip-path="url(#headClip_${uid})" />`
+            : `<circle cx="103" cy="32" r="32" fill="#2b2140"/>
+               <text x="103" y="41" text-anchor="middle" font-size="31">${candidate.e || '😎'}</text>`
         }
-        <!-- Cool Biker Visor Glint -->
-        <path d="M85,22 Q103,14 121,22" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="2" stroke-linecap="round"/>
+        <!-- Subtle visor highlight; keep the candidate face visible -->
+        <path d="M79,20 Q103,8 127,20" fill="none" stroke="rgba(255,255,255,0.42)" stroke-width="2.2" stroke-linecap="round"/>
       </g>
     `;
 

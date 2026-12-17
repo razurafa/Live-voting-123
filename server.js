@@ -121,13 +121,54 @@ const json = (res, obj, status = 200) => {
 };
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'application/javascript; charset=utf-8',
-  '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.wav': 'audio/wav', '.mp3': 'audio/mpeg'
+  '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp',
+  '.wav': 'audio/wav', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg'
 };
-function sendFile(res, filePath) {
-  fs.readFile(filePath, (err, data) => {
-    if (err) { res.writeHead(404); return res.end('Not found'); }
-    res.writeHead(200, { 'Content-Type': MIME[path.extname(filePath).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'public, max-age=3600' });
-    res.end(data);
+// Browser media players request byte ranges so they can start playback without
+// downloading the entire audio file. Return proper 206 Partial Content responses.
+function sendFile(req, res, filePath) {
+  fs.stat(filePath, (err, stat) => {
+    if (err || !stat.isFile()) { res.writeHead(404); return res.end('Not found'); }
+    const size = stat.size;
+    const type = MIME[path.extname(filePath).toLowerCase()] || 'application/octet-stream';
+    const baseHeaders = {
+      'Content-Type': type,
+      'Accept-Ranges': 'bytes',
+      'Cache-Control': 'public, max-age=3600',
+      'X-Content-Type-Options': 'nosniff'
+    };
+    if (req.method === 'HEAD') {
+      res.writeHead(200, { ...baseHeaders, 'Content-Length': size });
+      return res.end();
+    }
+    const range = req.headers.range;
+    if (range) {
+      const match = /^bytes=(\d*)-(\d*)$/.exec(range);
+      if (!match) {
+        res.writeHead(416, { ...baseHeaders, 'Content-Range': `bytes */${size}` });
+        return res.end();
+      }
+      let start, end;
+      if (match[1] === '') {
+        const suffix = Number(match[2]);
+        if (!Number.isFinite(suffix) || suffix <= 0) {
+          res.writeHead(416, { ...baseHeaders, 'Content-Range': `bytes */${size}` });
+          return res.end();
+        }
+        start = Math.max(0, size - suffix); end = size - 1;
+      } else {
+        start = Number(match[1]);
+        end = match[2] === '' ? size - 1 : Math.min(Number(match[2]), size - 1);
+      }
+      if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || start >= size || end < start) {
+        res.writeHead(416, { ...baseHeaders, 'Content-Range': `bytes */${size}` });
+        return res.end();
+      }
+      res.writeHead(206, { ...baseHeaders, 'Content-Length': end - start + 1, 'Content-Range': `bytes ${start}-${end}/${size}` });
+      return fs.createReadStream(filePath, { start, end }).pipe(res);
+    }
+    res.writeHead(200, { ...baseHeaders, 'Content-Length': size });
+    fs.createReadStream(filePath).pipe(res);
   });
 }
 function setDeviceCookie(req, res) {
@@ -221,9 +262,9 @@ http.createServer(async (req, res) => {
     }
   }
 
-  if (/^\/uploads\/[a-f0-9]{16}\.(jpg|png|webp)$/.test(p)) return sendFile(res, path.join(UP, path.basename(p)));
-  if (p === '/logo.webp') return sendFile(res, path.join(PUB, 'logo.webp'));
-  if (/^\/audio\/[a-z0-9-]+\.wav$/.test(p)) return sendFile(res, path.join(PUB, p));
+  if (/^\/uploads\/[a-f0-9]{16}\.(jpg|png|webp)$/.test(p)) return sendFile(req, res, path.join(UP, path.basename(p)));
+  if (p === '/logo.webp') return sendFile(req, res, path.join(PUB, 'logo.webp'));
+  if (/^\/audio\/[a-z0-9-]+\.(wav|mp3|ogg)$/.test(p)) return sendFile(req, res, path.join(PUB, p));
 
   const routes = {
     // The public Render URL opens the projector screen by default.
@@ -232,7 +273,7 @@ http.createServer(async (req, res) => {
     '/style.css': 'style.css', '/harley.js': 'harley.js'
   };
   const f = routes[p];
-  if (f) return sendFile(res, path.join(PUB, f));
+  if (f) return sendFile(req, res, path.join(PUB, f));
   res.writeHead(404); res.end('Not found');
 }).listen(PORT, '0.0.0.0', () => {
   console.log('\n==============================================');

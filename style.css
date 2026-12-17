@@ -1101,3 +1101,124 @@ body.control-open .screen-control-panel { transform:translateX(0); }
 }
 #fireworks-canvas { z-index: 1002; pointer-events: none; }
 #confetti-canvas { z-index: 1003; pointer-events: none; }
+
+
+/* === GRAND PRIX v7: larger bikes, clearer rider photos and vertical brand header === */
+.projector-title-block {
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  justify-content: center;
+  gap: 7px !important;
+}
+.brand-logo {
+  width: clamp(150px, 15vw, 228px) !important;
+  max-height: 88px !important;
+  min-height: 55px;
+  object-position: left center;
+}
+.projector-event-copy { width: 100%; }
+.projector-title-block h1 { text-align: left !important; }
+.projector-event-copy .screen-subtitle { text-align: left; }
+
+/* Give every lane, motorcycle and candidate helmet the same proportional upgrade. */
+.race-board .lane { height: 116px !important; padding: 0 10px !important; }
+.race-board .runner { width: 184px !important; height: 112px !important; top: 1px; }
+.race-board .harley-svg { width: 100%; height: 100% !important; }
+.race-board .crown { top: -7px; left: 53%; font-size: 1.5rem; }
+.race-board .grid-box { min-height: 62px; }
+.winner-bike-stage { height: 178px !important; }
+.winner-bike-stage .harley-rig { width: 300px; height: 178px; max-width: 300px; }
+.winner-portrait { width: min(29vw, 340px); height: min(29vw, 340px); min-width: 220px; min-height: 220px; }
+
+/* Right panel candidate editing preview is large enough to check the uploaded face. */
+.side-candidate-top { grid-template-columns: 30px 76px minmax(0,1fr); gap: 9px; }
+.side-candidate-preview { width: 72px; height: 72px; border-radius: 14px; }
+.side-candidate-tools { grid-column: 2 / 4; flex-wrap: wrap; }
+.side-photo-status { grid-column: 2 / 4; }
+
+/* Draggable square crop tool with round helmet-safe preview. */
+.crop-modal {
+  position: fixed; inset: 0; z-index: 1400; display: grid; place-items: center;
+  padding: 18px; background: rgba(5,3,8,.94); backdrop-filter: blur(12px);
+}
+.crop-modal[hidden] { display: none !important; }
+.crop-dialog {
+  width: min(920px, 96vw); max-height: 94vh; overflow: auto; padding: 22px;
+  border: 2px solid rgba(255,49,93,.85); border-radius: 20px;
+  background: linear-gradient(145deg,#1c0b14,#08070c);
+  box-shadow: 0 0 0 3px rgba(255,23,68,.12), 0 0 42px rgba(255,23,68,.3), 0 22px 70px rgba(0,0,0,.7);
+  color: #fff;
+}
+.crop-dialog-head { display:flex; justify-content:space-between; align-items:center; gap:16px; }
+.crop-kicker { margin:0 0 4px; color:#ff7896; font-size:.7rem; font-weight:1000; letter-spacing:.2em; }
+.crop-dialog-head h2 { margin:0; font-size:clamp(1.2rem,3vw,1.8rem); color:#fff; }
+.crop-instruction { color:#e8cdd5; line-height:1.5; margin:12px 0 18px; }
+.crop-workspace { display:grid; grid-template-columns:minmax(240px,340px) minmax(220px,1fr); align-items:center; justify-content:center; gap:28px; }
+.crop-stage {
+  position:relative; width:320px; height:320px; max-width:100%; margin:auto; overflow:hidden;
+  border:2px solid #ff315d; border-radius:18px; background:#09070c;
+  box-shadow:0 0 0 4px rgba(255,49,93,.14),0 0 28px rgba(255,23,68,.2);
+  cursor:grab; touch-action:none; user-select:none;
+}
+.crop-stage:active { cursor:grabbing; }
+.crop-stage img { position:absolute; top:0; left:0; max-width:none; max-height:none; width:auto; height:auto; transform-origin:top left; pointer-events:none; user-select:none; }
+.crop-safe-circle {
+  position:absolute; inset:0; display:grid; place-items:center; pointer-events:none;
+  background:radial-gradient(circle at center, transparent 0 47%, rgba(4,3,8,.68) 47.7% 100%);
+}
+.crop-safe-circle::before {
+  content:""; width:64%; aspect-ratio:1; border:3px solid #ffcf4a; border-radius:50%;
+  box-shadow:0 0 0 2px rgba(8,6,10,.75),0 0 15px rgba(255,207,74,.38);
+}
+.crop-safe-circle span {
+  position:absolute; bottom:13px; color:#fff; background:rgba(7,5,9,.8);
+  padding:4px 9px; border-radius:99px; font-size:.62rem; letter-spacing:.12em; font-weight:1000;
+}
+.crop-options { display:grid; gap:12px; align-content:center; }
+.crop-preview-label { color:#ff9db1; font-size:.74rem; font-weight:1000; letter-spacing:.16em; }
+.crop-live-preview {
+  width:148px; height:148px; margin:0 auto 4px; overflow:hidden; border-radius:50%;
+  border:5px solid #ff315d; background:#21101a; box-shadow:0 0 0 4px rgba(255,49,93,.15),0 0 24px rgba(255,23,68,.25);
+}
+.crop-live-preview img { width:100%; height:100%; object-fit:cover; }
+.crop-zoom-label { display:flex; justify-content:space-between; color:#f1dce2; font-size:.86rem; }
+.crop-zoom-label strong { color:#ff7896; }
+#cropZoom { width:100%; accent-color:#ff315d; }
+.crop-tip { color:#bdaab1; font-size:.82rem; line-height:1.45; }
+.crop-actions { display:flex; gap:10px; justify-content:flex-end; }
+.crop-actions button { min-height:42px; }
+.crop-open { overflow:hidden; }
+
+/* Make the initial projector page present a clear big QR before the race is revealed. */
+.qr-welcome-overlay {
+  position:fixed; inset:0; z-index:1080; display:grid; place-items:center; padding:22px;
+  background:radial-gradient(ellipse at 50% 0%,rgba(255,23,68,.26),transparent 58%),rgba(5,3,8,.96);
+}
+.qr-welcome-overlay[hidden] { display:none !important; }
+.qr-welcome-card {
+  width:min(94vw,760px); padding:28px; text-align:center; border:2px solid #ff315d; border-radius:26px;
+  background:linear-gradient(145deg,#210b17,#09070c); box-shadow:0 0 0 4px rgba(255,23,68,.1),0 0 60px rgba(255,23,68,.3);
+}
+.qr-welcome-logo { max-width:200px; max-height:82px; object-fit:contain; margin:0 auto 14px; }
+.qr-welcome-title { color:#fff; font-size:clamp(1.8rem,4vw,3rem); margin:5px 0; text-shadow:0 0 16px rgba(255,23,68,.3); }
+.qr-welcome-subtitle { color:#f4cbd5; margin:0 0 18px; letter-spacing:.14em; font-weight:900; }
+#intro-qr { width:clamp(250px,35vw,340px); height:clamp(250px,35vw,340px); display:grid; place-items:center; margin:0 auto 15px; padding:12px; background:#fff; border:5px solid #fff; border-radius:18px; box-shadow:0 0 0 5px rgba(255,23,68,.6),0 0 38px rgba(255,23,68,.35); }
+#intro-qr img,#intro-qr canvas { width:100% !important; height:100% !important; display:block; }
+.qr-welcome-note { color:#fff; font-weight:900; letter-spacing:.15em; margin:8px 0 16px; }
+.qr-welcome-continue { padding:14px 24px; border:0; border-radius:12px; background:linear-gradient(135deg,#ff587c,#d90036); color:#fff; font-weight:1000; letter-spacing:.07em; cursor:pointer; box-shadow:0 0 20px rgba(255,23,68,.35); }
+
+@media (max-width: 760px) {
+  .crop-workspace { grid-template-columns:1fr; gap:18px; }
+  .crop-dialog { padding:16px; }
+  .crop-stage { width:min(78vw,320px) !important; height:min(78vw,320px) !important; }
+  .crop-actions { justify-content:stretch; }
+  .crop-actions button { flex:1; }
+  .race-board .lane { height:104px !important; }
+  .race-board .runner { width:146px !important; height:98px !important; }
+}
+
+/* v8: stronger winner announcement for projector readability */
+.winner-congrats { font-size:clamp(2rem,4.2vw,4rem) !important; line-height:1.08; letter-spacing:.07em !important; text-shadow:0 0 12px rgba(255,49,93,.8),0 0 28px rgba(255,49,93,.45); margin:18px 0 24px !important; }
+.crop-stage canvas { width:100%; height:100%; display:block; }
+.crop-live-preview img { object-fit:cover; }
+@media(max-width:650px){ .crop-workspace{grid-template-columns:1fr;gap:14px}.crop-stage{width:min(78vw,320px);height:min(78vw,320px)} }
