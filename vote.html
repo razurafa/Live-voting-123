@@ -58,10 +58,7 @@ function render() {
       grid.append(b);
     });
     root.append(grid);
-    box.append(again);
-    root.append(box);
-    return;
-  }
+    }
   [['king', state.cfg.kingTitle || 'KING GRAND PRIX'], ['queen', state.cfg.queenTitle || 'QUEEN GRAND PRIX']].forEach(([key, title]) => {
     root.append(make('h2', 'guest-category', title));
     const grid = make('div', 'grid');
