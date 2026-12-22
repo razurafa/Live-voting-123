@@ -293,6 +293,7 @@ http.createServer(async (req, res) => {
 
   if (/^\/uploads\/[a-f0-9]{16}\.(jpg|png|webp)$/.test(p)) return sendFile(req, res, path.join(UP, path.basename(p)));
   if (p === '/logo.webp') return sendFile(req, res, resolvePublicAsset('logo.webp'));
+  if (/^\/(winner-fireworks|voting-rock-background|winner-audience-applause)\.mp3$/.test(p)) return sendFile(req, res, resolvePublicAsset(p.slice(1)));
   if (p === '/fireworks-grand-finale.wav') return sendFile(req, res, resolvePublicAsset('fireworks-grand-finale.wav'));
   if (/^\/audio\/[a-z0-9-]+\.(wav|mp3|ogg)$/.test(p)) return sendFile(req, res, resolvePublicAsset(p.slice(1)));
 
