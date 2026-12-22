@@ -235,7 +235,10 @@ http.createServer(async (req, res) => {
     if (!Number.isInteger(b.king) || !Number.isInteger(b.queen) || !S.cfg.king[b.king] || !S.cfg.queen[b.queen]) {
       return json(res, { error: 'bad' }, 400);
     }
-    // Repeat voting is intentional: every valid form submission is a separate anonymous ballot.
+   // One vote per browser in the current round.
+if (S.votes.some(v => v.device === dev)) {
+  return json(res, { error: 'already_voted' }, 409);
+}
     S.lastVoteAt = Date.now();
     S.votes.push({ id: crypto.randomUUID(), device: dev, king: b.king, queen: b.queen, at: S.lastVoteAt });
     save();
