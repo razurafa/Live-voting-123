@@ -106,6 +106,7 @@
 <audio id="votingMusicAudio" src="/voting-rock-background.mp3" preload="auto" loop></audio>
 <audio id="winnerFireworksAudio" src="/winner-fireworks.mp3" preload="auto"></audio>
 <audio id="winnerApplauseAudio" src="/winner-audience-applause.mp3" preload="auto"></audio>
+<audio id="finishEngineAudio" src="/vtwin-engine-loop.mp3" preload="auto" loop></audio>
 
 <script>
 const $ = s => document.querySelector(s);
@@ -191,6 +192,8 @@ function updateScreen(data) {
   });
 }
 function moveWinnersToFinish(data) {
+  startFinishEngine();
+
   const winnerMap = {};
   ['king', 'queen'].forEach(key => {
     winnerMap[key] = data.leaders[key] || [];
@@ -269,6 +272,7 @@ function stopCelebration() {
   $('#winner-root').textContent = ''; celebrationVisible = false;
 }
 function showWinner(data) {
+  stopFinishEngine();
   const root = $('#winner-root'); root.textContent = '';
   const winners = [];
   [['king', data.cfg.kingTitle || 'KING GRAND PRIX'], ['queen', data.cfg.queenTitle || 'QUEEN GRAND PRIX']].forEach(([key, label]) => {
@@ -310,12 +314,23 @@ function showWinner(data) {
 const votingMusicAudio = $('#votingMusicAudio');
 const winnerFireworksAudio = $('#winnerFireworksAudio');
 const winnerApplauseAudio = $('#winnerApplauseAudio');
+const finishEngineAudio = $('#finishEngineAudio');
 
 let eventAudioUnlocked = false;
 
 function stopVotingMusic() {
   votingMusicAudio.pause();
   votingMusicAudio.currentTime = 0;
+}
+function startFinishEngine() {
+  if (!eventAudioUnlocked) return;
+  finishEngineAudio.currentTime = 0;
+  finishEngineAudio.play().catch(() => {});
+}
+
+function stopFinishEngine() {
+  finishEngineAudio.pause();
+  finishEngineAudio.currentTime = 0;
 }
 
 function stopWinnerAudio() {
