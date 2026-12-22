@@ -51,16 +51,6 @@
     </div>
 
     <div id="controlContent" hidden>
-      <section class="side-section side-audio-section">
-        <h3>🎆 FIREWORKS • WINNER REVEAL</h3>
-        <p id="audio-status" class="audio-status side-audio-status" aria-live="polite">FIREWORKS READY • SOUND TEST AVAILABLE</p>
-        <div class="side-audio-grid fireworks-only-grid">
-          <button id="panelFireworksTest" class="side-fireworks-button" type="button">🎆 TEST FIREWORKS SOUND</button>
-          <button id="panelStopAudio" class="side-mini-button side-stop-audio" type="button">Ⅱ STOP FIREWORKS</button>
-        </div>
-        <label class="side-volume-label">Fireworks volume <span id="fireworksVolLabel">100%</span><input id="fireworksVolume" type="range" min="0" max="100" step="1" value="100"></label>
-        <p class="side-hint">Hanya bunyi fireworks dikekalkan. Muzik slow rock dan bunyi enjin telah dibuang. Klik TEST FIREWORKS sekali sebelum majlis supaya browser membenarkan bunyi ketika pemenang diumumkan.</p>
-      </section>
 
       <section class="side-section">
         <div class="side-section-title"><h3>📊 LIVE STATISTICS</h3><button id="refreshStats" class="side-mini-button" type="button">↻</button></div>
@@ -113,7 +103,9 @@
     </div>
   </aside>
 
-  <audio id="fireworksAudio" src="/fireworks-grand-finale.wav" preload="auto"></audio>
+<audio id="votingMusicAudio" src="/voting-rock-background.mp3" preload="auto" loop></audio>
+<audio id="winnerFireworksAudio" src="/winner-fireworks.mp3" preload="auto"></audio>
+<audio id="winnerApplauseAudio" src="/winner-audience-applause.mp3" preload="auto"></audio>
 
 <script>
 const $ = s => document.querySelector(s);
@@ -270,6 +262,7 @@ function resizeFx() {
 }
 function stopCelebration() {
   cancelAnimationFrame(confettiFrame); cancelAnimationFrame(fireworksFrame);
+    stopWinnerAudio();
   ['confetti-canvas', 'fireworks-canvas'].forEach(id => {
     const c = document.getElementById(id); if (c) c.getContext('2d').clearRect(0, 0, c.width, c.height);
   });
@@ -290,7 +283,7 @@ function showWinner(data) {
     modal.append(close); empty.append(modal); root.append(empty); celebrationVisible = true; return;
   }
   celebrationVisible = true;
-  playFireworksSound(); startFireworks(); startConfetti();
+ playWinnerAudio(); startFireworks(); startConfetti();
   const overlay = make('div', 'winner-overlay');
   const modal = make('div', 'winner-modal');
   modal.append(make('p', 'winner-kicker', '🏁 THE FINAL RESULT 🏁'), make('h2', 'winner-title', 'AND THE WINNERS ARE…'));
@@ -313,66 +306,58 @@ function showWinner(data) {
   const close = make('button', 'close-winner-button', 'Kembali ke skrin perlumbaan');
   close.onclick = stopCelebration; modal.append(close); overlay.append(modal); root.append(overlay);
 }
+// Event audio: background music during voting; fireworks + applause at winner reveal.
+const votingMusicAudio = $('#votingMusicAudio');
+const winnerFireworksAudio = $('#winnerFireworksAudio');
+const winnerApplauseAudio = $('#winnerApplauseAudio');
 
-// Use the original fireworks recording supplied for the event. It is served as a root asset by server.js.
-const fireworksAudio = $('#fireworksAudio');
-fireworksAudio.volume = 1;
-let fireworksUnlocked = false;
+let eventAudioUnlocked = false;
 
-function setAudioStatus(message, isError = false) {
-  const status = $('#audio-status');
-  if (!status) return;
-  status.textContent = message;
-  status.classList.toggle('audio-is-on', !isError);
-  status.classList.toggle('audio-is-error', isError);
+function stopVotingMusic() {
+  votingMusicAudio.pause();
+  votingMusicAudio.currentTime = 0;
 }
-async function primeFireworksAudio() {
-  if (fireworksUnlocked) return true;
-  const wasMuted = fireworksAudio.muted;
+
+function stopWinnerAudio() {
+  [winnerFireworksAudio, winnerApplauseAudio].forEach(audio => {
+    audio.pause();
+    audio.currentTime = 0;
+  });
+}
+
+async function startVotingMusic() {
+  if (!eventAudioUnlocked || !previous || !previous.cfg.open) return;
+  stopWinnerAudio();
+  if (!votingMusicAudio.paused) return;
+
   try {
-    fireworksAudio.muted = true;
-    fireworksAudio.currentTime = 0;
-    await fireworksAudio.play();
-    fireworksAudio.pause();
-    fireworksAudio.currentTime = 0;
-    fireworksAudio.muted = wasMuted;
-    fireworksUnlocked = true;
-    setAudioStatus('✅ FIREWORKS AUDIO READY');
-    return true;
-  } catch (err) {
-    fireworksAudio.muted = wasMuted;
-    setAudioStatus('Browser belum benarkan audio. Tekan TEST FIREWORKS.', true);
-    return false;
+    await votingMusicAudio.play();
+  } catch (_) {}
+}
+
+function playWinnerAudio() {
+  stopVotingMusic();
+  stopWinnerAudio();
+
+  if (!eventAudioUnlocked) return;
+
+  [winnerFireworksAudio, winnerApplauseAudio].forEach(audio => {
+    audio.currentTime = 0;
+    audio.play().catch(() => {});
+  });
+}
+
+function unlockEventAudio() {
+  if (eventAudioUnlocked) return;
+  eventAudioUnlocked = true;
+
+  if (previous && previous.cfg.open) {
+    startVotingMusic();
   }
 }
-async function playFireworksSound() {
-  try {
-    fireworksAudio.pause();
-    fireworksAudio.currentTime = 0;
-    fireworksAudio.muted = false;
-    await fireworksAudio.play();
-    fireworksUnlocked = true;
-    setAudioStatus('🎆 FIREWORKS SEDANG DIMAINKAN');
-  } catch (err) {
-    setAudioStatus('Audio fireworks asal tidak dapat dimainkan. Pastikan fireworks-grand-finale.wav berada di root GitHub.', true);
-  }
-}
-function stopFireworksSound() {
-  fireworksAudio.pause();
-  fireworksAudio.currentTime = 0;
-  setAudioStatus('FIREWORKS STOPPED');
-}
-$('#panelFireworksTest').onclick = () => playFireworksSound();
-$('#panelStopAudio').onclick = stopFireworksSound;
-$('#fireworksVolume').oninput = () => {
-  fireworksAudio.volume = Number($('#fireworksVolume').value) / 100;
-  $('#fireworksVolLabel').textContent = $('#fireworksVolume').value + '%';
-};
-fireworksAudio.addEventListener('ended', () => setAudioStatus('FIREWORKS READY'));
-fireworksAudio.addEventListener('error', () => {
-  setAudioStatus('Fail fireworks asal tidak dapat dibaca. Semak fireworks-grand-finale.wav di root repository.', true);
-});
 
+document.addEventListener('pointerdown', unlockEventAudio, { once: true });
+  
 // Right-side AJK control panel (same screen; no need to navigate to /admin).
 const panel = $('#controlPanel');
 function openPanel() { document.body.classList.add('control-open'); panel.setAttribute('aria-hidden', 'false'); }
@@ -644,7 +629,6 @@ $('#toggleSideVoting').onclick = async () => {
   if (!adminData) return;
   if (adminData.cfg.open) {
     if (!confirm('Tutup undian sekarang? Motor pemenang akan berlumba ke garisan penamat dan keputusan akan dipaparkan.')) return;
-    await primeFireworksAudio();
     try { await adminApi('/api/admin/open','POST',{open:false}); await refreshSideStats(); setTimeout(closePanel, 350); }
     catch (err) { alert(err.message); }
   } else {
@@ -664,18 +648,20 @@ events.onmessage = event => {
   const data = JSON.parse(event.data);
   const key = JSON.stringify({ ...data.cfg, round: data.round });
   if (key !== cfgKey) { cfgKey = key; buildScreen(data.cfg); }
-  updateScreen(data);
-  if (previous && previous.cfg.open && !data.cfg.open) {
-    clearTimeout(revealTimer); revealRound = data.round;
-    document.body.classList.remove('control-open'); panel.setAttribute('aria-hidden','true');
-    moveWinnersToFinish(data);
-    revealTimer = setTimeout(() => { if (revealRound === data.round) showWinner(data); }, 3300);
-  } else if (!previous && !data.cfg.open) {
-    revealRound = data.round; moveWinnersToFinish(data);
-    revealTimer = setTimeout(() => { if (revealRound === data.round) showWinner(data); }, 3300);
-  } else if (data.cfg.open && celebrationVisible) {
-    clearTimeout(revealTimer); stopCelebration();
-  }
+ updateScreen(data);
+if (data.cfg.open) startVotingMusic();
+else stopVotingMusic();
+if (previous && previous.cfg.open && !data.cfg.open) {
+  clearTimeout(revealTimer); revealRound = data.round;
+  document.body.classList.remove('control-open'); panel.setAttribute('aria-hidden','true');
+  moveWinnersToFinish(data);
+  revealTimer = setTimeout(() => { if (revealRound === data.round) showWinner(data); }, 3300);
+} else if (!previous && !data.cfg.open) {
+  revealRound = data.round; moveWinnersToFinish(data);
+  revealTimer = setTimeout(() => { if (revealRound === data.round) showWinner(data); }, 3300);
+} else if (data.cfg.open && celebrationVisible) {
+  clearTimeout(revealTimer); stopCelebration();
+}
   previous = data;
 };
 window.addEventListener('resize', () => {
