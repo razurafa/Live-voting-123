@@ -36,10 +36,28 @@ function render() {
   root.append(make('p', 'guest-intro', 'Pilih seorang calon King dan seorang calon Queen. Tekan hantar untuk rekodkan undian.'));
   if (!state.cfg.open) return showClosed();
   if (submitted) {
-    const box = make('section', 'guest-message');
-    box.append(make('div', 'guest-message-icon', '✅'), make('h2', '', 'Undian berjaya direkod!'), make('p', '', 'Terima kasih. Anda boleh mengundi sekali lagi menggunakan telefon yang sama.'));
-    const again = make('button', 'main', '🗳️ UNDI LAGI');
-    again.onclick = () => { submitted = false; picks = { king: null, queen: null }; render(); };
+  const box = make('section', 'guest-message');
+  box.append(
+    make('div', 'guest-message-icon', '🏁'),
+    make('h2', '', 'THANK YOU FOR VOTING!'),
+    make('p', '', 'Your vote has been successfully recorded.'),
+    make('h2', '', 'NOW, LET THE RACE BEGIN!'),
+    make('p', '', 'Sit back, relax and get ready to discover your ESM King & Queen of the Night!'),
+    make('p', '', '🏆 GOOD LUCK TO YOUR FAVOURITES!')
+  );
+  root.append(box);
+  return;
+  }
+  [['king', state.cfg.kingTitle || 'KING GRAND PRIX'], ['queen', state.cfg.queenTitle || 'QUEEN GRAND PRIX']].forEach(([key, title]) => {
+    root.append(make('h2', 'guest-category', title));
+    const grid = make('div', 'grid');
+    state.cfg[key].forEach((c, i) => {
+      const b = make('button', 'cand' + (picks[key] === i ? ' sel' : ''));
+      b.type = 'button'; b.append(avatar(c), make('span', 'n', c.n));
+      b.onclick = () => { picks[key] = i; render(); };
+      grid.append(b);
+    });
+    root.append(grid);
     box.append(again);
     root.append(box);
     return;
@@ -59,7 +77,6 @@ function render() {
   submit.disabled = picks.king == null || picks.queen == null || busy;
   submit.onclick = sendVote;
   root.append(submit);
-  root.append(make('p', 'guest-note', 'Anda boleh menghantar lebih daripada satu undian. Setiap kali tekan Hantar, satu borang undian baharu akan direkodkan.'));
 }
 function showClosed() { showMessage('🏁', 'Undian telah ditutup', 'Terima kasih atas sokongan anda.'); }
 async function sendVote() {
