@@ -58,17 +58,6 @@ function render() {
       grid.append(b);
     });
     root.append(grid);
-    }
-  [['king', state.cfg.kingTitle || 'KING GRAND PRIX'], ['queen', state.cfg.queenTitle || 'QUEEN GRAND PRIX']].forEach(([key, title]) => {
-    root.append(make('h2', 'guest-category', title));
-    const grid = make('div', 'grid');
-    state.cfg[key].forEach((c, i) => {
-      const b = make('button', 'cand' + (picks[key] === i ? ' sel' : ''));
-      b.type = 'button'; b.append(avatar(c), make('span', 'n', c.n));
-      b.onclick = () => { picks[key] = i; render(); };
-      grid.append(b);
-    });
-    root.append(grid);
   });
   const submit = make('button', 'main', busy ? 'Menghantar...' : '🔥 HANTAR UNDIAN');
   submit.disabled = picks.king == null || picks.queen == null || busy;
